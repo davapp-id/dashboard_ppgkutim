@@ -481,6 +481,37 @@
   .pill.active{background:#B0D070!important;color:#121712!important;border-color:#B0D070!important;font-weight:700;}
   .live-status{border-radius:12px!important;}
   .bar-seg,.bar{border-radius:6px;}
+
+  /* ===== Kartu jawaban gaya baru + tooltip ===== */
+  #compBox,#distBox{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;}
+  #compBox>.empty-state,#distBox>.empty-state,#compBox>.foot-note,#distBox>.foot-note{grid-column:1/-1;}
+  .qcard{padding:20px 22px 14px!important;}
+  .qcard-top{align-items:center;}
+  .qtitle{font-size:16px!important;font-weight:700!important;letter-spacing:-.01em;line-height:1.35;}
+  .qmeta{font-size:13px!important;}
+  .bar{height:28px!important;border-radius:999px!important;margin-top:14px!important;background:#E8EEE2!important;}
+  .bar-seg{border-right:2px solid #fff;transition:filter .12s;cursor:pointer;}
+  .bar-seg:last-child{border-right:0;}
+  .bar-seg:hover{filter:brightness(1.12) saturate(1.1);}
+  .lrows{margin-top:8px;}
+  .lrow{display:grid;grid-template-columns:14px 1fr auto 40px;align-items:center;gap:12px;padding:9px 2px;font-size:15px;cursor:pointer;border-radius:8px;}
+  .lrow:hover{background:#F3F7EC;}
+  .lrow .legend-dot{width:14px;height:14px;border-radius:4px;}
+  .lpct{font-weight:800;text-align:right;min-width:48px;}
+  .lcnt{color:var(--ink-soft);text-align:right;font-size:14px;}
+  .mrow .bar{height:20px!important;margin-top:8px!important;}
+  .mlabel{font-size:14.5px!important;font-weight:600!important;}
+  .mleg{font-size:13px!important;gap:6px 16px!important;}
+  .qhint{display:flex;align-items:center;gap:8px;color:var(--ink-soft);font-size:13px;margin:-4px 0 12px;}
+  #tip{position:fixed;z-index:50;display:none;pointer-events:none;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 30px rgba(20,30,10,.18);padding:14px 16px;min-width:220px;max-width:min(320px,calc(100vw - 16px));font-size:14px;}
+  #tip .tt{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15.5px;}
+  #tip .ts{color:var(--ink-soft);font-size:13px;margin:4px 0 8px;}
+  #tip .th{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--ink-soft);font-weight:600;margin:6px 0 2px;}
+  #tip .tr{display:grid;grid-template-columns:1fr 80px 22px;gap:10px;align-items:center;padding:3px 0;}
+  #tip .tr i{display:block;height:8px;border-radius:99px;background:#E6EEEA;overflow:hidden;}
+  #tip .tr u{display:block;height:100%;background:#0F766E;border-radius:99px;}
+  #tip .tr b{text-align:right;}
+  @media (max-width:760px){#compBox,#distBox{grid-template-columns:1fr;}.qcard{padding:16px 16px 10px!important;}}
 </style>
 </head>
 <body>
@@ -527,7 +558,7 @@
   <div class="qlist" id="compBox"></div>
 
   <div class="section-head"><h2>Sarana, Kegiatan Belajar, dan Bimbingan</h2><span class="count" id="distCount"></span></div>
-  <div class="qlist" id="distBox"></div>
+  <div class="qhint"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8v.01M11 12h1v5h1"/></svg>Arahkan kursor (atau ketuk) pada bar untuk melihat rincian per kelompok.</div><div class="qlist" id="distBox"></div>
 
   <div class="section-head"><h2>Kebutuhan Buku/Sarana yang Perlu Diadakan</h2><span class="count" id="noteCount"></span></div>
   <div class="note-tools"><input type="search" id="noteSearch" class="note-search" placeholder="Cari kata di catatan..."></div>
@@ -876,21 +907,62 @@ function renderTrend(recs){
     <div class="qcard"><div class="qcard-top"><div class="qtitle">Rata-rata jumlah tatap muka per bulan</div></div>${svgLine(labels,tatap,{color:GUIDED})}</div>`;
 }
 
-function stackCard(title,segs,meta){
-  const tot=sum(segs.map(s=>s.v));
-  const bar=segs.map(s=>`<div class="bar-seg" style="width:${tot?s.v/tot*100:0}%;background:${s.color}" title="${esc(s.name)}: ${s.v}"></div>`).join('');
-  const leg=segs.map(s=>`<div class="legend-item"><span class="legend-dot" style="background:${s.color}"></span><b>${esc(s.name)}</b><span class="pct">${tot?Math.round(s.v/tot*100):0}% (${s.v})</span></div>`).join('');
-  return `<div class="qcard"><div class="qcard-top"><div class="qtitle">${esc(title)}</div><div class="qmeta">${esc(meta||'')}</div></div><div class="bar">${tot?bar:''}</div><div class="legend">${leg}</div></div>`;
+/* ---------- Tooltip rincian per kelompok ---------- */
+const TIPS=[];
+function groupRows(recs){
+  const m={}; recs.forEach(r=>{ const k=r.kelompok||'-'; m[k]=(m[k]||0)+1; });
+  let rows=Object.entries(m).sort((a,b)=>b[1]-a[1]).map(([t,c])=>({t,c}));
+  if(rows.length>8){ const rest=rows.slice(8); rows=rows.slice(0,8); rows.push({t:'+'+rest.length+' kelompok lainnya',c:rest.reduce((a,b)=>a+b.c,0),agg:1}); }
+  return rows;
+}
+function makeTip(label,color,n,total,unit,rows){ TIPS.push({label,color,n,total,unit,rows:rows||[]}); return TIPS.length-1; }
+function segHtml(i,pct,color){ return `<div class="bar-seg" data-tip="${i}" style="width:${pct}%;background:${color}"></div>`; }
+function rowHtml(i,color,name,pct,cnt){ return `<div class="lrow" data-tip="${i}"><span class="legend-dot" style="background:${color}"></span><span class="lname">${esc(name)}</span><b class="lpct">${pct}%</b><span class="lcnt">${cnt}</span></div>`; }
+(function(){
+  const tip=document.createElement('div'); tip.id='tip'; document.body.appendChild(tip);
+  function fill(i){
+    const t=TIPS[i]; if(!t) return false;
+    const max=Math.max(...t.rows.filter(r=>!r.agg).map(r=>r.c),1);
+    const pct=t.total?Math.round(t.n/t.total*100):0;
+    tip.innerHTML=`<div class="tt"><span class="legend-dot" style="background:${t.color}"></span>${esc(t.label)}</div>
+      <div class="ts">${t.n} ${esc(t.unit)} · ${pct}% dari ${t.total}</div>
+      ${t.rows.length?'<div class="th">Per kelompok</div>':''}
+      ${t.rows.map(r=>`<div class="tr"><span>${esc(r.t)}</span><i><u style="width:${Math.min(100,Math.max(r.c/max*100,12))}%"></u></i><b>${r.c}</b></div>`).join('')}`;
+    return true;
+  }
+  function place(x,y){
+    const w=tip.offsetWidth,h=tip.offsetHeight; let l=x+16,t=y+16;
+    if(l+w>innerWidth-8) l=Math.max(8,x-w-16);
+    if(t+h>innerHeight-8) t=Math.max(8,innerHeight-h-8);
+    tip.style.left=l+'px'; tip.style.top=t+'px';
+  }
+  function show(e){
+    const el=e.target.closest&&e.target.closest('[data-tip]');
+    if(!el){ tip.style.display='none'; return; }
+    if(fill(el.dataset.tip)){ tip.style.display='block'; place(e.clientX,e.clientY); }
+  }
+  document.addEventListener('mousemove',show);
+  document.addEventListener('click',show);
+  document.addEventListener('scroll',()=>tip.style.display='none',true);
+})();
+
+function stackCard(title, segs, meta, unit){
+  const tot = sum(segs.map(s=>s.v));
+  const tips = segs.map(s=>makeTip(s.name,s.color,s.v,tot,unit||'laporan',s.recs?groupRows(s.recs):[]));
+  const bar = segs.map((s,i)=>segHtml(tips[i], tot?s.v/tot*100:0, s.color)).join('');
+  const rows = segs.map((s,i)=>rowHtml(tips[i], s.color, s.name, tot?Math.round(s.v/tot*100):0, s.v)).join('');
+  return `<div class="qcard"><div class="qcard-top"><div class="qtitle">${esc(title)}</div><div class="qmeta">${esc(meta||'')}</div></div><div class="bar">${tot?bar:''}</div><div class="lrows">${rows}</div></div>`;
 }
 
 /* kartu matriks: banyak butir dengan pilihan jawaban yang sama */
 function matrixCard(title, rows, cats, recs){
   const lc = cats.map(([n])=>n.toLowerCase());
   const body = rows.map(([label,get])=>{
-    const c = cats.map(()=>0); let tot=0;
-    recs.forEach(r=>{ const v=get(r); if(!v) return; const i=lc.indexOf(String(v).trim().toLowerCase()); if(i<0) return; c[i]++; tot++; });
-    const bar = cats.map(([n,col],i)=>`<div class="bar-seg" style="width:${tot?c[i]/tot*100:0}%;background:${col}" title="${esc(n)}: ${c[i]}"></div>`).join('');
-    const leg = cats.map(([n,col],i)=> c[i]? `<span class="mleg-i"><span class="legend-dot" style="background:${col}"></span>${esc(n)} <b>${Math.round(c[i]/tot*100)}%</b></span>` : '').join('');
+    const c = cats.map(()=>0), by = cats.map(()=>[]); let tot=0;
+    recs.forEach(r=>{ const v=get(r); if(!v) return; const i=lc.indexOf(String(v).trim().toLowerCase()); if(i<0) return; c[i]++; by[i].push(r); tot++; });
+    const tips = cats.map(([n,col],i)=>makeTip(n,col,c[i],tot,'laporan',groupRows(by[i])));
+    const bar = cats.map(([n,col],i)=>segHtml(tips[i], tot?c[i]/tot*100:0, col)).join('');
+    const leg = cats.map(([n,col],i)=> c[i]? `<span class="mleg-i" data-tip="${tips[i]}"><span class="legend-dot" style="background:${col}"></span>${esc(n)} <b>${Math.round(c[i]/tot*100)}%</b></span>` : '').join('');
     return `<div class="mrow"><div class="mlabel"><span>${esc(label)}</span><span class="qmeta">${tot} terisi</span></div><div class="bar">${tot?bar:''}</div><div class="mleg">${leg}</div></div>`;
   }).join('');
   return `<div class="qcard"><div class="qcard-top"><div class="qtitle">${esc(title)}</div></div>${body}</div>`;
@@ -902,11 +974,11 @@ function renderComp(f){
   document.getElementById('compCount').textContent=`laporan terbaru dari ${latest.length} kelas`;
   if(!f.length){ box.innerHTML=`<div class="empty-state">Belum ada laporan untuk kombinasi filter ini.</div>`; return; }
   const t=sumMurid(latest);
-  let html=stackCard('Murid laki-laki dan perempuan',[{name:'Laki-laki',v:t.L,color:GUIDED},{name:'Perempuan',v:t.P,color:ALERT}],(t.L+t.P)+' murid');
+  let html=stackCard('Murid laki-laki dan perempuan',[{name:'Laki-laki',v:t.L,color:GUIDED},{name:'Perempuan',v:t.P,color:ALERT}],(t.L+t.P)+' murid','murid');
   const byK={}; latest.forEach(r=>{ const k=r.kategori||'-'; byK[k]=(byK[k]||0)+r.L+r.P; });
   const pal=[GUIDED,POS,CAUTION,ALERT,NEUTRAL,'#6DAFA8','#A9D0CB'];
   const segs=Object.entries(byK).sort((a,b)=>b[1]-a[1]).map(([k,v],i)=>({name:k,v,color:pal[i%pal.length]}));
-  html+=stackCard('Murid per kategori rombel',segs,'laporan terbaru tiap kelas');
+  html+=stackCard('Murid per kategori rombel',segs,'laporan terbaru tiap kelas','murid');
   const kv=[
     ['Rata-rata tatap muka per bulan',fmt1(avg(f.map(r=>r.tatap)))+' kali'],
     ['Rata-rata materi bacaan',fmt1(avg(f.map(r=>r.mBaca)))],
@@ -952,6 +1024,7 @@ function renderTable(f){
 }
 
 function render(){
+  TIPS.length=0;
   Object.values(MSEL).forEach(m=>m.label());
   document.querySelectorAll('#catPills .pill').forEach(b=>{
     const all=b.dataset.k==='Semua Kategori';
