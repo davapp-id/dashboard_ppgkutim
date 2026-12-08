@@ -4,28 +4,29 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Dashboard PPG Kutai Timur</title>
-<meta name="theme-color" content="#121712">
+<meta name="theme-color" content="#ffffff">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="logo.png">
 <style>
-:root{--bg:#F5F8EA;--ink:#121712;--ink-soft:#556050;--line:#DCE4C8;--accent:#E0A010;--green:#B0D070}
+:root{--bg:#F8FBF2;--ink:#121712;--ink-soft:#5F6B59;--line:#E6ECD9;--accent:#E0A010;--green:#B0D070;--green-deep:#3E8060}
 *{box-sizing:border-box;margin:0}
 html,body{height:100%}
 body{background:var(--bg);color:var(--ink);font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column}
-header{background:var(--ink);color:#fff;border-bottom:3px solid var(--accent);padding:8px 16px 0;padding-top:max(8px,env(safe-area-inset-top))}
-.brand{display:flex;align-items:center;gap:12px;max-width:1100px;margin:0 auto}
-.brand img{height:46px;width:auto;flex:none;background:#fff;border-radius:8px;padding:3px}
-.brand h1{font-size:16px;line-height:1.2;font-weight:700;letter-spacing:.2px}
-.brand p{font-size:11.5px;color:var(--green);margin-top:2px}
-nav{display:flex;gap:6px;max-width:1100px;margin:8px auto 0;overflow-x:auto;scrollbar-width:none}
-nav::-webkit-scrollbar{display:none}
-nav button{flex:1 1 0;text-align:center;font:inherit;font-size:13.5px;font-weight:600;color:#cfd8c0;background:transparent;border:0;border-bottom:3px solid transparent;padding:10px 8px;margin-bottom:-3px;cursor:pointer;white-space:nowrap}
-nav button:hover{color:#fff}
-nav button.on{color:#fff;border-bottom-color:var(--green)}
+header{background:#fff;border-bottom:1px solid var(--line);box-shadow:0 2px 12px rgba(20,30,10,.05);padding:10px 16px 12px;padding-top:max(10px,env(safe-area-inset-top));position:relative;z-index:2}
+header::before{content:"";position:absolute;left:0;right:0;top:0;height:4px;background:linear-gradient(90deg,var(--green),var(--accent))}
+.brand{display:flex;align-items:center;gap:12px;max-width:940px;margin:4px auto 0}
+.brand img{height:48px;width:auto;flex:none}
+.brand h1{font-size:17px;line-height:1.2;font-weight:800;letter-spacing:-.02em}
+.brand p{font-size:12px;color:var(--green-deep);font-weight:600;margin-top:2px}
+nav{display:flex;gap:8px;max-width:940px;margin:12px auto 0;padding:5px;background:#EEF4E0;border-radius:16px}
+nav button{flex:1 1 0;font:inherit;font-size:14.5px;font-weight:700;color:#4a5a3f;background:transparent;border:0;border-radius:12px;padding:12px 8px;cursor:pointer;white-space:nowrap;transition:background .15s,box-shadow .15s,color .15s}
+nav button:hover{background:#fff;color:var(--ink)}
+nav button.on{background:var(--ink);color:#fff;box-shadow:0 4px 12px rgba(18,23,18,.28)}
+nav button.on::after{content:"";display:block;height:3px;width:22px;margin:5px auto -6px;border-radius:3px;background:var(--green)}
 main{flex:1;min-height:0;position:relative}
 iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:none;background:var(--bg)}
 iframe.on{display:block}
-@media (min-width:700px){.brand img{height:56px}.brand h1{font-size:20px}.brand p{font-size:13px}header{padding-left:24px;padding-right:24px}}
+@media (min-width:700px){.brand img{height:58px}.brand h1{font-size:21px}.brand p{font-size:13px}header{padding-left:24px;padding-right:24px}nav button{font-size:15.5px;padding:14px 10px}}
 </style>
 </head>
 <body>
