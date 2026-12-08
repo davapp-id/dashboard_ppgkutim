@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dashboard PPG Kutai Timur</title>
+<meta name="theme-color" content="#121712">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="logo.png">
+<style>
+:root{--bg:#F5F8EA;--ink:#121712;--ink-soft:#556050;--line:#DCE4C8;--accent:#E0A010;--green:#B0D070}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column}
+header{background:var(--ink);color:#fff;border-bottom:3px solid var(--accent);padding:8px 16px 0;padding-top:max(8px,env(safe-area-inset-top))}
+.brand{display:flex;align-items:center;gap:12px;max-width:1100px;margin:0 auto}
+.brand img{height:46px;width:auto;flex:none;background:#fff;border-radius:8px;padding:3px}
+.brand h1{font-size:16px;line-height:1.2;font-weight:700;letter-spacing:.2px}
+.brand p{font-size:11.5px;color:var(--green);margin-top:2px}
+nav{display:flex;gap:6px;max-width:1100px;margin:8px auto 0;overflow-x:auto;scrollbar-width:none}
+nav::-webkit-scrollbar{display:none}
+nav button{flex:1 1 0;text-align:center;font:inherit;font-size:13.5px;font-weight:600;color:#cfd8c0;background:transparent;border:0;border-bottom:3px solid transparent;padding:10px 8px;margin-bottom:-3px;cursor:pointer;white-space:nowrap}
+nav button:hover{color:#fff}
+nav button.on{color:#fff;border-bottom-color:var(--green)}
+main{flex:1;min-height:0;position:relative}
+iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:none;background:var(--bg)}
+iframe.on{display:block}
+@media (min-width:700px){.brand img{height:56px}.brand h1{font-size:20px}.brand p{font-size:13px}header{padding-left:24px;padding-right:24px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <img src="logo.png" alt="Logo Penggerak Pembina Generus Kutai Timur">
+    <div><h1>Dashboard PPG Kutai Timur</h1><p>Penggerak Pembina Generus</p></div>
+  </div>
+  <nav id="tabs" role="tablist">
+    <button data-id="bimbingan" role="tab">Orang Tua</button>
+    <button data-id="muda-mudi" role="tab">Muda/i</button>
+    <button data-id="kelas-reguler" role="tab">Kelas Reguler</button>
+  </nav>
+</header>
+<main>
+  <iframe id="f-bimbingan" title="Bimbingan dan Monitoring Orang Tua Generus" data-src="dashboards/bimbingan.html"></iframe>
+  <iframe id="f-muda-mudi" title="Laporan Muda/i Kelompok" data-src="dashboards/muda-mudi.html"></iframe>
+  <iframe id="f-kelas-reguler" title="Laporan Kelas Reguler" data-src="dashboards/kelas-reguler.html"></iframe>
+</main>
+<script>
+const IDS=['bimbingan','muda-mudi','kelas-reguler'];
+function show(id){
+  if(!IDS.includes(id)) id=IDS[0];
+  IDS.forEach(k=>{
+    const f=document.getElementById('f-'+k);
+    const on=k===id;
+    f.classList.toggle('on',on);
+    if(on && !f.src) f.src=f.dataset.src;   // dimuat saat tab pertama kali dibuka
+    document.querySelector('nav [data-id="'+k+'"]').classList.toggle('on',on);
+  });
+  try{ document.querySelector('nav .on').scrollIntoView({inline:'center',block:'nearest'}); }catch(e){}
+}
+document.getElementById('tabs').addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  history.replaceState(null,'','#'+b.dataset.id); show(b.dataset.id);
+});
+window.addEventListener('hashchange',()=>show(location.hash.slice(1)));
+show(location.hash.slice(1));
+</script>
+</body>
+</html>

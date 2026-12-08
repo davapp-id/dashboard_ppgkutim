@@ -1,0 +1,974 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta charset="UTF-8">
+<title>Dashboard Laporan Muda/i Kelompok</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<style>
+  :root{
+    --bg: #F5F8EA;
+    --surface: #FFFFFF;
+    --ink: #121712;
+    --ink-soft: #556050;
+    --line: #DCE4C8;
+    --accent: #E0A010;
+    --accent-deep: #9A6A06;
+    --pos: #3E8060;
+    --pos-soft: #E4F0CF;
+    --guided: #3C7F86;
+    --guided-soft: #E0EEEE;
+    --caution: #D98B1E;
+    --caution-soft: #FBEED0;
+    --alert: #C0432F;
+    --alert-soft: #F8E4DE;
+    --neutral: #8D9381;
+    --neutral-soft: #ECEFE0;
+    --radius: 14px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:'Inter',sans-serif;}
+  .wrap{max-width:980px;margin:0 auto;padding:28px 20px 60px;}
+
+  .masthead{
+    border-bottom: 3px solid var(--ink); box-shadow: 0 4px 0 var(--accent);
+    padding-bottom: 18px;
+    margin-bottom: 22px;
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-end;
+    gap:16px;
+    flex-wrap:wrap;
+  }
+  .masthead .eyebrow{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:11px;
+    letter-spacing:.14em;
+    text-transform:uppercase;
+    color:var(--accent-deep);
+    margin-bottom:6px;
+  }
+  .masthead h1{
+    font-family:'Fraunces',serif;
+    font-weight:600;
+    font-size:30px;
+    margin:0;
+    line-height:1.15;
+    letter-spacing:-.01em;
+  }
+  .masthead .sub{
+    font-size:13.5px;
+    color:var(--ink-soft);
+    margin-top:6px;
+  }
+  .masthead .stamp{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:11px;
+    color:var(--ink-soft);
+    text-align:right;
+    line-height:1.6;
+  }
+  .stamp b{color:var(--ink);}
+  .org-label{
+    font-family:'Fraunces',serif;
+    font-weight:600;
+    font-size:14px;
+    letter-spacing:.02em;
+    color:var(--accent-deep);
+    margin-bottom:6px;
+  }
+
+  /* Live status badge */
+  .live-status{
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:11px;
+    padding:5px 10px;
+    border-radius:999px;
+    margin-bottom:20px;
+  }
+  .live-status.live{ background:var(--pos-soft); color:var(--pos); }
+  .live-status.offline{ background:var(--caution-soft); color:var(--accent-deep); }
+  .live-status.loading{ background:var(--neutral-soft); color:var(--ink-soft); }
+  .live-status .dot{ width:7px;height:7px;border-radius:50%; background:currentColor; }
+
+  /* Filters */
+  .filters{
+    display:flex;
+    gap:10px;
+    flex-wrap:wrap;
+    align-items:center;
+    margin-bottom:22px;
+  }
+  .pillgroup{display:flex;gap:6px;flex-wrap:wrap;}
+  .pill{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:12px;
+    padding:7px 13px;
+    border-radius:999px;
+    border:1px solid var(--line);
+    background:var(--surface);
+    color:var(--ink-soft);
+    cursor:pointer;
+    transition:all .15s ease;
+    user-select:none;
+  }
+  .pill:hover{border-color:var(--accent);color:var(--ink);}
+  .pill.active{
+    background:var(--ink);
+    border-color:var(--ink);
+    color:#fff;
+  }
+  select.filtersel{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:12px;
+    padding:7px 10px;
+    border-radius:8px;
+    border:1px solid var(--line);
+    background:var(--surface);
+    color:var(--ink);
+    cursor:pointer;
+  }
+
+  /* Multi-select dropdown */
+  .msel{ position:relative; }
+  .msel-btn{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:12px;
+    padding:7px 12px;
+    border-radius:8px;
+    border:1px solid var(--line);
+    background:var(--surface);
+    color:var(--ink);
+    cursor:pointer;
+    display:inline-flex;
+    align-items:center;
+    gap:6px;
+    white-space:nowrap;
+  }
+  .msel-btn:hover{ border-color:var(--accent); }
+  .msel-btn.has-selection{ border-color:var(--ink); background:var(--pos-soft); }
+  .msel-btn .caret{ font-size:9px; opacity:.6; }
+  .msel-panel{
+    position:absolute;
+    top:calc(100% + 6px);
+    left:0;
+    z-index:20;
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-radius:10px;
+    box-shadow:0 8px 24px rgba(18,23,18,.12);
+    padding:8px;
+    min-width:200px;
+    max-height:260px;
+    overflow-y:auto;
+  }
+  .msel-panel[hidden]{ display:none; }
+  .msel-opt{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    padding:6px 8px;
+    border-radius:6px;
+    font-size:12.5px;
+    cursor:pointer;
+    user-select:none;
+  }
+  .msel-opt:hover{ background:var(--bg); }
+  .msel-opt input{ cursor:pointer; }
+  .msel-opt.all-opt{
+    border-bottom:1px solid var(--line);
+    margin-bottom:4px;
+    padding-bottom:8px;
+    font-weight:600;
+  }
+
+  .filter-spacer{flex:1;}
+  .reset-link{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:11px;
+    color:var(--ink-soft);
+    text-decoration:underline;
+    cursor:pointer;
+    background:none;
+    border:none;
+    padding:6px 4px;
+  }
+  .reset-link:hover{color:var(--alert);}
+
+  /* Stat cards */
+  .stats{
+    display:grid;
+    grid-template-columns:repeat(4,1fr);
+    gap:12px;
+    margin-bottom:32px;
+  }
+  .stat{
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:16px 16px;
+  }
+  .stat .num{
+    font-family:'Fraunces',serif;
+    font-size:30px;
+    font-weight:600;
+    color:var(--ink);
+    line-height:1;
+  }
+  .stat .lbl{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:10.5px;
+    letter-spacing:.06em;
+    text-transform:uppercase;
+    color:var(--ink-soft);
+    margin-top:8px;
+  }
+
+  /* Section heading */
+  .section-head{
+    display:flex;
+    align-items:baseline;
+    justify-content:space-between;
+    border-bottom:1px solid var(--line);
+    padding-bottom:10px;
+    margin-bottom:16px;
+  }
+  .section-head h2{
+    font-family:'Fraunces',serif;
+    font-size:19px;
+    font-weight:600;
+    margin:0;
+  }
+  .section-head .count{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:11px;
+    color:var(--ink-soft);
+  }
+
+  .empty-state{
+    background:var(--surface);
+    border:1px dashed var(--line);
+    border-radius:var(--radius);
+    padding:40px 20px;
+    text-align:center;
+    color:var(--ink-soft);
+    font-size:13.5px;
+  }
+
+  /* Question cards */
+  .qlist{display:flex;flex-direction:column;gap:10px;margin-bottom:36px;}
+  .qcard{
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:14px 16px 16px;
+  }
+  .qcard-top{
+    display:flex;
+    gap:12px;
+    align-items:flex-start;
+    cursor:pointer;
+  }
+  .qidx{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:11px;
+    color:var(--accent-deep);
+    background:var(--caution-soft);
+    border-radius:6px;
+    padding:3px 7px;
+    flex-shrink:0;
+    margin-top:2px;
+  }
+  .qtitle{
+    font-size:13.5px;
+    font-weight:600;
+    color:var(--ink);
+    flex:1;
+    line-height:1.4;
+  }
+  .qmeta{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:10.5px;
+    color:var(--ink-soft);
+    flex-shrink:0;
+    padding-top:2px;
+  }
+  .bar{
+    display:flex;
+    width:100%;
+    height:10px;
+    border-radius:6px;
+    overflow:hidden;
+    margin-top:10px;
+    background:var(--neutral-soft);
+  }
+  .bar-seg{height:100%;}
+  .legend{
+    display:flex;
+    flex-wrap:wrap;
+    gap:6px 14px;
+    margin-top:10px;
+  }
+  .legend-item{
+    display:flex;
+    align-items:center;
+    gap:6px;
+    font-size:12px;
+    color:var(--ink-soft);
+  }
+  .legend-dot{width:9px;height:9px;border-radius:3px;flex-shrink:0;}
+  .legend-item b{color:var(--ink);font-weight:600;}
+  .legend-item .pct{
+    font-family:'IBM Plex Mono',monospace;
+    color:var(--ink);
+  }
+
+  /* Detail table */
+  .table-wrap{
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    overflow:hidden;
+  }
+  table{width:100%;border-collapse:collapse;font-size:12.5px;}
+  thead th{
+    text-align:left;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:10.5px;
+    letter-spacing:.05em;
+    text-transform:uppercase;
+    color:var(--ink-soft);
+    background:var(--neutral-soft);
+    padding:10px 12px;
+    border-bottom:1px solid var(--line);
+    position:sticky;
+    top:0;
+  }
+  tbody td{
+    padding:9px 12px;
+    border-bottom:1px solid var(--line);
+    vertical-align:top;
+  }
+  tbody tr:last-child td{border-bottom:none;}
+  tbody tr:hover{background:var(--bg);}
+  .tag{
+    display:inline-block;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:10.5px;
+    padding:2px 7px;
+    border-radius:999px;
+    background:var(--guided-soft);
+    color:var(--guided);
+  }
+  .scroll-table{max-height:420px;overflow:auto;}
+
+  footer{
+    margin-top:30px;
+    padding-top:16px;
+    border-top:1px solid var(--line);
+    font-family:'IBM Plex Mono',monospace;
+    font-size:10.5px;
+    color:var(--ink-soft);
+    text-align:center;
+  }
+
+  /* Upload / input laporan */
+  .upload-card{
+    background:var(--surface);
+    border:1px solid var(--line);
+    border-radius:var(--radius);
+    padding:20px 22px;
+    margin-bottom:20px;
+  }
+  .lock-icon{font-size:20px;margin-bottom:4px;}
+  .upload-title{
+    font-family:'Fraunces',serif;
+    font-weight:600;
+    font-size:16px;
+    color:var(--ink);
+    margin-bottom:4px;
+  }
+  .upload-desc{
+    font-size:12.5px;
+    color:var(--ink-soft);
+    line-height:1.5;
+    max-width:560px;
+  }
+  .pw-row{
+    display:flex;
+    gap:8px;
+    margin-top:14px;
+    flex-wrap:wrap;
+    align-items:center;
+  }
+  .pw-input{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:12.5px;
+    padding:9px 12px;
+    border-radius:8px;
+    border:1px solid var(--line);
+    background:var(--bg);
+    color:var(--ink);
+    width:220px;
+  }
+  .pw-input:focus{outline:none;border-color:var(--accent);}
+  .file-input{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:12px;
+    color:var(--ink-soft);
+  }
+  .btn-primary{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:12px;
+    padding:9px 16px;
+    border-radius:8px;
+    border:1px solid var(--ink);
+    background:var(--ink);
+    color:#fff;
+    cursor:pointer;
+    transition:opacity .15s;
+  }
+  .btn-primary:hover{opacity:.85;}
+  .upload-msg{
+    margin-top:12px;
+    font-family:'IBM Plex Mono',monospace;
+    font-size:11.5px;
+  }
+  .upload-msg.ok{color:var(--pos);}
+  .upload-msg.err{color:var(--alert);}
+  .upload-msg.info{color:var(--ink-soft);}
+
+  @media (max-width:640px){
+    .stats{grid-template-columns:repeat(2,1fr);}
+    .masthead{flex-direction:column;align-items:flex-start;}
+    .masthead .stamp{text-align:left;}
+    .qcard-top{flex-wrap:wrap;}
+  }
+  .note-tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px;}
+  .note-search{font-family:'Inter',sans-serif;font-size:13px;padding:8px 12px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);min-width:220px;flex:1;max-width:340px;}
+  .note-list{display:flex;flex-direction:column;gap:8px;margin-bottom:28px;max-height:460px;overflow:auto;}
+  .note-item{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 14px;font-size:13.5px;line-height:1.5;}
+  .note-item .who{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--accent-deep);margin-bottom:3px;}
+  .foot-note{font-size:12px;color:var(--ink-soft);margin:6px 0 0;}
+  .kv{display:flex;justify-content:space-between;gap:12px;font-size:13.5px;padding:6px 0;border-bottom:1px dashed var(--line);}
+  .kv:last-child{border-bottom:0;}
+  .kv b{font-family:'IBM Plex Mono',monospace;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="masthead">
+    <div>
+      <div class="eyebrow">Monitoring Bulanan</div>
+      <h1>Dashboard Laporan Muda/i Kelompok</h1>
+      <div class="sub">Ringkasan laporan bulanan muda/i per kelompok</div>
+    </div>
+    <div class="stamp">
+      <div class="org-label">PPG Kutai Timur</div>
+      <div id="stampBox"></div>
+    </div>
+  </div>
+
+  <div class="live-status" id="liveStatus"></div>
+
+  <div class="filters">
+    <div class="msel" id="mselTahun">
+      <button type="button" class="msel-btn" id="mselTahunBtn">Semua Tahun <span class="caret">&#9662;</span></button>
+      <div class="msel-panel" id="mselTahunPanel" hidden></div>
+    </div>
+    <div class="msel" id="mselBulan">
+      <button type="button" class="msel-btn" id="mselBulanBtn">Semua Bulan <span class="caret">&#9662;</span></button>
+      <div class="msel-panel" id="mselBulanPanel" hidden></div>
+    </div>
+    <div class="msel" id="mselKelompok">
+      <button type="button" class="msel-btn" id="mselKelompokBtn">Semua Kelompok <span class="caret">&#9662;</span></button>
+      <div class="msel-panel" id="mselKelompokPanel" hidden></div>
+    </div>
+    <div class="filter-spacer"></div>
+    <button class="reset-link" id="resetBtn">reset filter</button>
+  </div>
+
+  <div class="stats" id="statBox"></div>
+
+  <div class="section-head"><h2>Tren Antar Bulan</h2><span class="count" id="trendCount"></span></div>
+  <div class="qlist" id="trendBox"></div>
+
+  <div class="section-head"><h2>Jumlah Muda/i Terdata</h2><span class="count" id="compCount"></span></div>
+  <div class="qlist" id="compBox"></div>
+
+  <div class="section-head"><h2>Persentase Jawaban</h2><span class="count" id="distCount"></span></div>
+  <div class="qlist" id="distBox"></div>
+
+  <div class="section-head"><h2>Catatan dari Laporan</h2><span class="count" id="noteCount"></span></div>
+  <div class="note-tools">
+    <div class="pillgroup" id="notePills"></div>
+    <input type="search" id="noteSearch" class="note-search" placeholder="Cari kata di catatan...">
+  </div>
+  <div class="note-list" id="noteList"></div>
+
+  <div class="section-head"><h2>Data Rinci</h2><span class="count" id="rowCount"></span></div>
+  <div class="table-wrap">
+    <div class="scroll-table">
+      <table>
+        <thead>
+          <tr><th>Bulan</th><th>Kelompok</th><th>Pelapor</th><th>Pra (L/P)</th><th>SMA (L/P)</th><th>Mandiri (L/P)</th><th>Total</th><th>Hadir</th></tr>
+        </thead>
+        <tbody id="tblBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <footer>Dashboard ini dibuat dari laporan bulanan muda/i &middot; data ditampilkan sesuai filter aktif</footer>
+</div>
+
+<script>
+/* ====== Sumber data ====== */
+// Isi dengan link CSV Google Sheet (hasil "Publikasikan ke web" format CSV, atau sheet perantara IMPORTRANGE).
+// Dicoba berurutan. Bila kosong/gagal, dashboard memakai data tersimpan (SNAPSHOT) di bawah.
+const LIVE_CSV_URLS = [
+  'https://docs.google.com/spreadsheets/d/e/2PACX-1vTWxwsYR8y7_SQZNagrtHc36NOwkES_B8IhqnBAlfhOHX39sv76JkAPJs60LRaBWekR6tEHdtHOPc5U/pub?gid=0&single=true&output=csv',
+];
+const SNAPSHOT_DATE = '8 Des 2026';
+const SNAPSHOT = [["Timestamp", "Nama pelapor", "Dapuan", "KLP", "Bulan laporan", "Jumlah Praremaja (L)", "Jumlah Praremaja (P)", "Jumlah Remaja Pelajar (L)-Usia SMA", "Jumlah Remaja Pelajar (P)-Usia SMA", "Jumlah Remaja Usia Mandiri (L)", "Jumlah Remaja Usia Mandiri (P)", "Dari semua muda/i klp adakah yang belum pernah ikut kegiatan muda/i?mengapa?", "Jumlah muda/di yang belum terbina [Praremaja]", "Jumlah muda/di yang belum terbina [Remaja]", "Jumlah muda/di yang belum terbina [Usia mandiri]", "Apakah ada muda/i yang berprestasi menonjol disekolah/pekerjaan/usaha/masyarakat/lainnya?sebutkan jika ada", "Apakah ada muda/i usia mandiri yang kurang semangat untuk mencari kerja/usaha?jelaskan jika ada", "Dari semua muda/i klp berapa yang sudah memiliki maisyah?", "Dari semua muda/i klp adakah yang ingin dibantu dicarikan maisyah?", "Ada kegiatan muda/i klp bulan ini?sebutkan jika ada", "Ada kegiatan muda/i tingkat desa/daerah bulan ini?sebutkan jika ada", "Prosentase kehadiran muda/i saat ada kegiatan?", "Hasil musyawarah muda/i ", "Kendala/Permasalahan muda/i di klp", "Saran/Masukan", "Jumlah Pembinaan Dadi Praremaja dalam 1 minggu ", "Jumlah Pembinaan Dadi Remaja SMA dalam 1 minggu ", "Jumlah Pembinaan Dadi Remaja Pranikah dalam 1 minggu "], ["1/1/2026 14:44:18", "Eko riswandi", "Ketua Muda/i klp", "Permai-PB2", "December", "0", "0", "4", "3", ">20", "9", "Belum tahu", "0", "0", "0", "Belum tahu", "Belum tahu", ">20", "Ada, untuk bekerja", "1.outing class di bp 2.sampah barokah 3.ngaji ke rumah rumah jamaah", "Desa(pengajian ahir tahun) daerah(pngjian dalil2)", "70%", "Blom musyawaroh(awal bulan biasanya)", "Tidak ada", "Adakan lagi kgiatan unik, biar yg nisob2 pada nikah, krna kbnykan yg nisob2 sdh tdk smngt mngikuti kgiatan mumi", "Tidak ada", "Tidak ada", "3 kali"], ["1/5/2026 9:32:30", "Aras M.R", "Ketua Muda/i klp", "SU-KBM", "December", "4", "4", "2", "0", ">20", "8", "Tinggal di mess", "0", "0", "2", "Belum tahu", "Belum tahu", ">20", "Ada, untuk bekerja", "Keakraban dan pengajian akhir tahun", "Tidak ada", "70%", "Tidak ada", "Tidak ada", "Tidak ada", "4 kali", "4 kali", "4 kali"], ["1/5/2026 13:37:15", "RANGGA LINGGA RAMADANA ", "Ketua Muda/i klp", "SU-RP", "December", "0", "0", "0", "0", "2", "0", "Tidak ada", "0", "0", "1", "Belum tahu", "Belum tahu", "1", "Ada, untuk bekerja", "Tidak ada", "ngaji mumi desa daerah ", "50%", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada"], ["1/5/2026 21:30:56", "Madan maulana isfandiar ", "Ketua Muda/i klp", "SU-BK", "December", "1", "1", "3", "1", "1", "1", "Tidak ada", "0", "0", "0", "Belum tahu", "Belum tahu", "0", "Belum ada", "Ad", "Tidak ada", "90%", "Tidak ada", "Tidak ada", "Tidak ada", "1 kali", "1 kali", "1 kali"], ["1/5/2026 21:52:17", "Fajar ramadani", "Ketua Muda/i klp", "SS-ARS", "December", "2", "4", "2", "1", "3", "2", "Kendala kerja", "", "", "2", "Belum tahu", "Tidak ada", "3", "Belum ada", "Mewujudkan BBB (Barang Bekas Barokah) ", "Keakraban desa", "80%", "Tidak ada", "Tidak ada", "Tidak ada", "1 kali", "1 kali", "2 kali"], ["1/7/2026 18:11:58", "Farid", "Ketua Muda/i klp", "SS-SS1", "December", "2", "9", "1", "5", "11", "16", "Introvert", "", "", ">3", "Belum tahu", "Tidak ada", "20", "Ada, untuk bekerja", "Barang bekas barokah, amal sholih bersih², pengajian akhir tahun", "Mumi daerah", "90%", "Libur", "Tidak ada", "Tidak ada", "4 kali", "4 kali", "4 kali"], ["1/7/2026 20:33:39", "Alfai uza", "Ketua Muda/i klp", "SU-MAN 2", "December", "4", "5", "1", "8", "18", "6", "Kerjaa ", "", "", "2", "Belum tahu", "Belum tahu", ">20", "Ada, untuk bekerja", "Keakraban kelompok", "Sambung muda/i daerah", "60%", "Tidak ada", "Terkait kehadiran abseni", "Tidak ada", "5 kali", "5 kali", "4 kali"], ["1/8/2026 7:26:54", "Achmad javakal putra sunari", "Ketua Muda/i klp", "SS-KT", "December", "1", "0", "1", "1", "5", "6", "Tidak ada", "0", "0", "0", "Tidak ada", "Tidak ada", "5", "Belum ada", "Tidak ada", "Ada", "80%", "Tidak ada", "Ketertiban", "Tidak ada", "3 kali", "3 kali", "3 kali"], ["1/8/2026 19:12:24", "Gerrard", "Ketua Muda/i klp", "SS-SS2", "December", "2", "2", "1", "2", "4", "4", "Ada 1", "0", "0", "0", "Belum tahu", "Tidak ada", "8", "Belum ada", "Pengajian Akhir tahun", "Keakraban Desa", "90%", "Tidak ada", "Tidak ada", "Tidak ada", "3 kali", "3 kali", "1 kali"], ["1/10/2026 13:08:03", "Ferdana A", "Mt", "BGL-BTR", "December", "0", "0", "0", "0", "0", "0", "Tidak ada", "0", "0", "0", "Tidak ada", "Tidak ada", "0", "Belum ada", "Tidak ada", "Tidak ada", "0%", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada"], ["1/10/2026 22:54:50", "Ichsan kurniawan", "Wakil muda/i klp", "BGL-KLO", "December", "1", "0", "0", "0", "18", "1", "Belum tahu", "0", "0", "0", "Belum tahu", "Belum tahu", "18", "Ada, untuk bekerja", "Ngaji akhir tahun ", "Tidak ada", "60%", "Tidak ada", "Absensi", "Tidak ada", "1 kali", "Tidak ada", "1 kali"], ["1/11/2026 12:12:20", "Sultan Sabil ", "Mt", "BGL-MRT", "December", "0", "0", "0", "0", "0", "1", "Tidak ada", "0", "0", "0", "Tidak ada", "Tidak ada", "1", "Belum ada", "Tidak ada", "Tidak ada", "0%", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada"], ["1/19/2026 18:47:39", "Egy", "Ketua Muda/i klp", "Permai-PTB", "December", "0", "0", "0", "4", "8", "8", "Tidak ada", "0", "0", "2", "Belum tahu", "Belum tahu", "7", "Belum ada", "Acara keakraban mumi klp", "Ada acara PAT", "80%", "Tidak ada", "Tidak ada", "Tidak ada", "3 kali", "Tidak ada", "3 kali"], ["1/19/2026 19:07:27", "Abdillah Raufan Fitransyah", "Wakil", "Permai-PTB", "December", "0", "0", "0", "4", "7", "8", "Tidak ada", "0", "2", "2", "Tidak ada", "Tidak ada", "10", "Ada, untuk bekerja", "Tidak ada", "Semalam suntuk di tahun baru", "70%", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "3 kali", "3 kali"], ["1/19/2026 20:22:55", "Abdul Hafid", "Ketua Muda/i klp", "Permai-PTC", "December", "1", "0", "3", "0", "6", "9", "Tidak ada", "0", "0", "0", "Belum tahu", "Tidak ada", "11", "Ada, untuk bekerja", "Tidak ada", "malam tahun baru", "60%", "Tidak ada", "Tidak ada", "Tidak ada", "3 kali", "3 kali", "3 kali"], ["1/26/2026 21:25:31", "Gilang nur fauzi", "Ketua Muda/i klp", "Permai-PB1", "January", ">20", "17", "5", "0", "18", "16", "Alasan kerja", ">3", ">3", ">3", "Belum tahu", "Belum tahu", ">20", "Belum ada", "Holiday di berbas", "Acara Usman", "80%", "Tidak ada", "Tidak ada", "Tidak ada", "3 kali", "3 kali", "3 kali"], ["2/1/2026 20:10:34", "Eko riswandi", "Ketua Muda/i klp", "Permai-PB2", "January", "0", "0", "5", "2", ">20", "9", "Tidak ada", "0", "0", "0", "Belum tahu", "Tidak ada", ">20", "Ada, untuk bekerja", "Tidak ada", "Pngjian mumi daerah", "70%", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "3 kali", "3 kali"], ["2/2/2026 16:00:33", "Alfai uza", "Ketua Muda/i klp", "SU-MAN 2", "January", "5", "11", "1", "7", "16", "5", "Tidak ada", "0", "0", "0", "Belum tahu", "Tidak ada", ">20", "Ada, untuk bekerja", "Ngaji kelompok, keakraban", "Keakraban daerah", "40%", "Pembahasan kegiatan romadhon dan lebaran", "Tidak ada", "Tidak ada", "6 kali", "6 kali", "4 kali"], ["2/2/2026 16:29:22", "Rangga Lingga ", "Ketua Muda/i klp", "SU-RP", "January", "0", "0", "0", "0", "1", "3", "Tidak ada", "0", "0", "0", "Belum tahu", "Belum tahu", "1", "Ada, untuk bekerja", "Tidak ada", "ngaji desa ", "70%", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "1 kali"], ["2/2/2026 18:10:07", "Aras M.R", "Ketua Muda/i klp", "SU-KBM", "January", "4", "4", "2", "0", ">20", "8", "Belum tahu", "0", "0", "0", "Belum tahu", "Belum tahu", ">20", "Ada, untuk bekerja", "Tidak ada", "Pengajian muda mudi daerah", "60%", "Tidak ada", "Tidak ada", "Tidak ada", "4 kali", "4 kali", "4 kali"], ["2/6/2026 13:26:45", "Fajar ramadani", "Ketua Muda/i klp", "SS-ARS", "January", "3", "3", "3", "1", "2", "3", "Tidak ada", "2", "1", "2", "Tidak ada", "Tidak ada", "3", "Belum ada", "B3 (barang bekas barokah) ", "Kekraban ", "80%", "Tidak ada", "Tidak ada", "Tidak ada", "2 kali", "2 kali", "2 kali"], ["2/6/2026 17:56:43", "Farid", "Ketua Muda/i klp", "SS-SS1", "January", "3", "8", "1", "5", "11", "11", "Belum tahu", "0", "0", "0", "Belum tahu", "Tidak ada", "20", "Ada, untuk bekerja", "Barang barokah", "Pengajian mumi daerah", "80%", "*Hasil musyawarah Muda/i 26 Januari 2026*  1. Perpisahan mas Fawas MT sabtu malam minggu, 31 Januari 2026 peserta semua muda/i usia SMP-SMA bakar² ayam  - pj sambal : mas Gerar/ibu Rahma - pj nasi gurih : mas farid/ibu Diana - pj Sogem : bareng²  2. Amal sholih persiapan romadhon, sabtu 14 Februari : - cewe SMP-USMAN (nguras jeding)  - cowok SMP/USMAN (ngerosok)   3. Pengajian gabungan bulan Februari sabtu 7 Februari bertempat di rumah pak Mustafa/masjid (pengajian + penyampaian hasil musyawarah)   4. Di usulkan bersih² bersama 2 kelompok, tgl 17 Februari hari selasa untuk menyambut bulan romadhon  5. Di usulkan amal sholih bersama 2 kelompok menyambut lebaran  6. Bukber muda/i  - lokasi : pak ndut resto - waktu : Minggu, 1 Maret 2026 - peserta : SMP-USMAN  7. Rekreasi setelah lebaran ke PULAU MIANG sabtu minggu 28-29 Maret 2026 (transportasi belum)", "Tidak ada", "Tidak ada", "3 kali", "3 kali", "3 kali"], ["2/9/2026 21:19:28", "Achmad javakal putra sunari", "Ketua Muda/i klp", "SS-KT", "January", "1", "0", "1", "0", "5", "6", "Tidak ada", "0", "0", "0", "Tidak ada", "Tidak ada", "5", "Belum ada", "Tidak ada", "Tidak ada", "80%", "Tidak ada", "Tidak ada", "Tidak ada", "2 kali", "1 kali", "3 kali"], ["2/14/2026 11:12:25", "Ferdana", "Mt", "BGL-BTR", "January", "0", "0", "0", "0", "0", "0", "Tidak ada", "0", "0", "0", "Tidak ada", "Tidak ada", "0", "Belum ada", "Tidak ada", "Tidak ada", "0%", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada"], ["2/14/2026 19:13:32", "Sultan Sabil ", "Mt", "BGL-MRT", "January", "0", "0", "0", "0", "0", "1", "Tidak ada", "0", "0", "0", "Tidak ada", "Tidak ada", "1", "Belum ada", "Tidak ada", "Tidak ada", "0%", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada"], ["2/15/2026 14:57:06", "Arzaqi", "MT", "BGL-KLO", "January", "1", "0", "0", "0", "18", "1", "Ada, terkendala transportasi", "0", "0", "0", "Belum tahu", "Tidak ada", "18", "Belum ada", "Menghadiri walimatul urus", "Tidak ada", "30%", "Tidak ada", "Absensi", "Tidak ada", "5 kali", "Tidak ada", "1 kali"], ["2/16/2026 16:28:39", "Gerrard", "Ketua Muda/i klp", "SS-SS2", "January", "2", "2", "0", "2", "4", "4", "Ada 1 Orang ", "0", "0", "0", "Belum tahu", "Tidak ada", "7", "Ada, untuk bekerja", "Tidak ada", "Tidak ada", "90%", "Tidak ada", "Tidak ada", "Tidak ada", "2 kali", "2 kali", "1 kali"], ["2/16/2026 21:24:49", "Abdillah raufan", "Wakil ketua", "Permai-PTB", "January", "0", "0", "0", "4", "8", "8", "Tidak ada", "0", "2", "3", "Tidak ada", "Tidak ada", "10", "Ada, untuk bekerja", "Tidak ada", "Ada", "80%", "Tidak ada", "Ada beberapa muda mudi yang masih agak sukit untuk di ajak mengaji", "Tidak ada", "3 kali", "3 kali", "3 kali"], ["2/20/2026 8:20:43", "Abdul Hafid", "Ketua Muda/i klp", "Permai-PTC", "January", "1", "0", "3", "0", "8", "7", "Belum tahu", "0", "0", "1", "Belum tahu", "Tidak ada", "8", "Ada, untuk bekerja", "Tidak ada", "Tidak ada", "60%", "Tidak ada", "Tidak ada", "Tidak ada", "3 kali", "3 kali", "3 kali"], ["3/1/2026 15:10:10", "Eko riswandi", "Ketua Muda/i klp", "PB-PB2", "February", "0", "0", "5", "4", ">20", "9", "Tidak ada", "0", "0", "0", "Belum tahu", "Tidak ada", ">20", "Ada, untuk bekerja", "Tidak ada", "Keakraban mumi desa", "70%", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "3 kali", "3 kali"], ["3/6/2026 14:35:43", "Fajar ramadani", "Ketua Muda/i klp", "SS-ARS", "February", "3", "4", "3", "1", "2", "2", "Tidak ada", "2", "1", "1", "Belum tahu", "Tidak ada", "3", "Belum ada", "BBB/B3 barang bekas barokah", "Tidak ada", "80%", "Tidak ada", "Tidak ada", "Tidak ada", "1 kali", "1 kali", "1 kali"], ["3/8/2026 4:50:13", "Ferdan", "Mt", "BGL-BTR", "February", "0", "0", "0", "0", "0", "0", "Tidak ada", "0", "0", "0", "Tidak ada", "Tidak ada", "0", "Belum ada", "Tidak ada", "Tidak ada", "0%", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada"], ["3/9/2026 18:16:13", "Abdul Hafid ", "Ketua Muda/i klp", "PT-PTC", "February", "1", "0", "3", "0", "8", "7", "Belum tahu", "0", "0", "0", "Belum tahu", "Tidak ada", "9", "Ada, untuk bekerja", "Tidak ada", "Tidak ada", "60%", "Tidak ada", "Tidak ada", "Tidak ada", "3 kali", "3 kali", "3 kali"], ["3/9/2026 19:48:20", "Egy", "Ketua Muda/i klp", "PT-PTB", "February", "10", "0", "0", "4", "10", "10", "Tidak ada", "", "", "2", "Belum tahu", "Belum tahu", "8", "Belum ada", "Tidak ada", "Baju barokah", "80%", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "2 kali", "2 kali"], ["3/11/2026 3:21:58", "Achmad javakal putra sunari", "Ketua Muda/i klp", "SS-KT", "February", "1", "0", "1", "1", "5", "6", "Tidak ada", "0", "0", "0", "Belum tahu", "Belum tahu", "4", "Belum ada", "Tidak ada", "Tidak ada", "80%", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "3 kali", "3 kali"], ["3/11/2026 21:07:43", "Gerrard", "Ketua Muda/i klp", "SS-SS2", "February", "2", "2", "0", "2", "4", "4", "Tidak ada", "0", "0", "0", "Belum tahu", "Tidak ada", "7", "Ada, untuk bekerja", "Tidak ada", "Tidak ada", "80%", "Tidak ada", "Tidak ada", "Tidak ada", "2 kali", "2 kali", "1 kali"], ["3/14/2026 13:28:14", "Diyyo Nurroikhan ", "Wakil", "PT-PTA", "March", "2", "4", "2", "4", "10", "8", "Belum tahu", "Belum tahu", "Belum tahu", "Belum tahu", "Belum tahu", "Belum tahu", ">20", "Ada, untuk bekerja", "Bukber ", "Tidak ada", "80%", "Tidak ada", "Tidak ada", "Tidak ada", "7 kali", "7 kali", "4 kali"], ["4/4/2026 17:14:57", "Eko riswandi", "Ketua Muda/i klp", "PB-PB2", "March", "0", "0", "5", "2", ">20", "9", "Tidak ada", "0", "0", "0", "Belum tahu", "Tidak ada", ">20", "Ada, untuk bekerja", "Tidak ada", "Tidak ada", "70%", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "3 kali", "3 kali"], ["4/6/2026 17:02:47", "Achmad javakal putra sunari", "Ketua Muda/i klp", "SS-KT", "March", "1", "0", "1", "1", "5", "6", "Tidak ada", "0", "0", "0", "Belum tahu", "Belum tahu", "3", "Belum ada", "Tidak ada", "Tidak ada", "80%", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada"], ["4/7/2026 20:50:03", "Fajar ramadani", "Ketua Muda/i klp", "SS-ARS", "March", "3", "3", "2", "1", "1", "2", "Tidak ada", "", "", "2", "Belum tahu", "Tidak ada", "3", "Belum ada", "Bukber ", "Tidak ada", "80%", "Tidak ada", "Tidak ada", "Tidak ada", "1 kali", "1 kali", "1 kali"], ["4/9/2026 17:01:53", "Gerrard", "Ketua Muda/i klp", "SS-SS2", "February", "2", "2", "1", "2", "4", "4", "Tidak ada", "0", "0", "0", "Belum tahu", "Tidak ada", "7", "Ada, untuk bekerja", "Bukber + Bersih\" Menyambut bulan Suci Ramadhan", "Bukber usman desa", "90%", "Tidak ada", "Tidak ada", "Tidak ada", "2 kali", "2 kali", "1 kali"], ["4/9/2026 17:04:27", "Gerrard", "Ketua Muda/i klp", "SS-SS2", "February", "2", "2", "1", "2", "4", "4", "Tidak ada", "0", "0", "0", "Tidak ada", "Tidak ada", "7", "Ada, untuk bekerja", "Tidak ada", "Tidak ada", "90%", "Tidak ada", "Tidak ada", "Tidak ada", "2 kali", "2 kali", "1 kali"], ["4/9/2026 17:05:21", "Gerrard", "Ketua Muda/i klp", "SS-SS2", "March", "2", "2", "1", "2", "4", "4", "Tidak ada", "0", "0", "0", "Tidak ada", "Tidak ada", "7", "Ada, untuk bekerja", "Tidak ada", "Tidak ada", "90%", "Tidak ada", "Tidak ada", "Tidak ada", "2 kali", "2 kali", "1 kali"], ["4/9/2026 21:16:19", "Farid", "Ketua Muda/i klp", "SS-SS1", "March", "2", "6", "1", "5", "9", "11", "Tidak ada", "0", "0", "0", "Belum tahu", "Belum tahu", "19", "Ada, untuk bekerja", "Bukber", "Tidak ada", "80%", "Tidak ada", "Tidak ada", "Tidak ada", "4 kali", "4 kali", "4 kali"], ["4/12/2026 5:28:53", "Ferdana Afrando", "Mt", "BGL-BTR", "March", "0", "0", "0", "0", "0", "0", "Tidak ada", "0", "0", "0", "Tidak ada", "Tidak ada", "0", "Belum ada", "Tidak ada", "Tidak ada", "0%", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada"], ["4/12/2026 7:31:09", "Sultan Sabil ", "Mt", "BGL-MRT", "March", "0", "0", "0", "0", "0", "1", "Tidak ada", "0", "0", "0", "Tidak ada", "Tidak ada", "0", "Belum ada", "Tidak ada", "Tidak ada", "0%", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada"], ["4/12/2026 7:39:45", "Reskufaturrohmansyah ", "Ketua Muda/i klp", "BGL-KOBE", "March", "5", "1", "1", "0", "2", "1", "Tidak ada", "0", "0", "0", "Belum tahu", "Belum tahu", "2", "Ada, untuk bekerja", "Tidak ada", "Tidak ada", "60%", "Tidak ada", "Tidak ada", "Tidak ada", "2 kali", "3 kali", "1 kali"], ["4/12/2026 14:46:14", "Ichsan", "Wakil mudamudi", "BET-KLO", "March", "1", "0", "0", "0", ">20", "1", "Tidak ada", "0", "0", "0", "Belum tahu", "Belum tahu", ">20", "Ada, untuk bekerja", "Safarindomadhon", "Tidak ada", "70%", "Tidak ada", "Presentasi kehadiran", "Tidak ada", "2 kali", "Tidak ada", "7 kali"], ["4/18/2026 16:58:04", "Egy", "Ketua Muda/i klp", "PT-PTB", "March", "0", "0", "0", "4", "7", "6", "Tidak ada", "0", "0", "1", "Belum tahu", "Belum tahu", "6", "Belum ada", "Tidak ada", "Tidak ada", "80%", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "3 kali"], ["4/18/2026 17:08:07", "Abdul Hafid", "Ketua Muda/i klp", "PT-PTC", "March", "1", "0", "2", "0", "8", "6", "Belum tahu", "0", "0", "1", "Belum tahu", "Tidak ada", "10", "Ada, untuk bekerja", "Tidak ada", "Tidak ada", "60%", "Tidak ada", "Tidak ada", "Tidak ada", "3 kali", "3 kali", "3 kali"], ["4/23/2026 20:25:37", "Gilang Nur Fauzi", "Ketua Muda/i klp", "PB-PB1", "March", "0", "0", "7", "0", "17", "9", "Belum tahu", ">3", ">3", ">3", "Belum tahu", "Belum tahu", "0", "Ada, untuk bekerja", "Tidak ada", "Tidak ada", "90%", "Tidak ada", "Tidak ada", "Tidak ada", "3 kali", "3 kali", "3 kali"], ["4/23/2026 20:41:44", "Gilang Nur Fauzi", "Ketua Muda/i klp", "PB-PB1", "February", "0", "0", "8", "0", "18", "10", "Belum tahu", ">3", ">3", ">3", "Belum tahu", "Belum tahu", ">20", "Ada, untuk bekerja", "Tidak ada", "Tidak ada", "80%", "Tidak ada", "Tidak ada", "Tidak ada", "3 kali", "3 kali", "3 kali"], ["5/1/2026 8:05:18", "Rangga Lingga Ramadhan ", "Ketua Muda/i klp", "SU-RP", "April", "0", "0", "0", "0", "1", "2", "Tidak ada", "0", "0", "0", "Belum tahu", "Belum tahu", "1", "Ada, untuk bekerja", "Tidak ada", "ngaji ", "100%", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "1 kali"], ["5/7/2026 10:52:00", "Achmad javakal ", "Ketua Muda/i klp", "SS-KT", "April", "1", "0", "1", "0", "5", "6", "Tidak ada", "0", "0", "0", "Belum tahu", "Belum tahu", "3", "Belum ada", "Tidak ada", "Tidak ada", "80%", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "3 kali"], ["5/7/2026 18:31:58", "Gerrard", "Ketua Muda/i klp", "SS-SS2", "April", "2", "2", "0", "2", "4", "4", "Tidak ada", "0", "0", "0", "Belum tahu", "Tidak ada", "7", "Belum ada", "Tidak ada", "Tidak ada", "80%", "Ada", "Tidak ada", "Tidak ada", "3 kali", "3 kali", "2 kali"], ["5/10/2026 5:39:14", "Fajar ramadani", "Ketua Muda/i klp", "SS-ARS", "April", "3", "4", "3", "1", "2", "2", "Tidak ada", "0", "0", "0", "Tidak ada", "Tidak ada", "3", "Belum ada", "Barang bekas barokah", "Ngaji mumi daerah", "70%", "Tidak ada", "Tidak ada", "Tidak ada", "1 kali", "1 kali", "1 kali"], ["5/10/2026 8:43:23", "Sultan sabil", "Mt", "BGL-MRT", "April", "0", "0", "0", "0", "0", "2", "Tidak ada", "0", "0", "0", "Tidak ada", "Tidak ada", "1", "Belum ada", "Tidak ada", "Tidak ada", "0%", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada"], ["5/10/2026 8:46:20", "Rifky Hidayatullah ", "Guru pengajar ", "BGL-BGL B", "May", "3", "2", "0", "0", "3", "0", "Tidak ada", "1", "2", "2", "Tidak ada", "Tidak ada", "4", "Ada, untuk bekerja", "Tidak ada", "Tidak ada", "80%", "Tidak ada", "Tidak ada", "Tidak ada", "4 kali", "2 kali", "2 kali"], ["5/13/2026 22:18:39", "Robert king Abdul Aziz ", "Ketua Muda/i klp", "PB-PB2", "April", "4", "0", "0", "3", ">20", "12", "Belum tahu", "", "1", "1", "Ada ", "Tidak ada", ">20", "Ada, untuk bekerja,berjualan/bisnis", "Tidak ada", "Tidak ada", "70%", "Tidak ada", "Beberapa anak kurang tertib ngaji nya ", "Tidak ada", "2 kali", "2 kali", "2 kali"], ["5/16/2026 16:36:53", "Egy", "Ketua Muda/i klp", "PT-PTB", "April", "0", "0", "0", "4", "8", "8", "Tidak ada", "0", "1", "2", "Belum tahu", "Belum tahu", "9", "Belum ada", "Tidak ada", "Ngaji daerahan, materi umkm", "80%", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "2 kali", "3 kali"], ["5/19/2026 21:57:44", "Abdul Hafid ", "Ketua Muda/i klp", "PT-PTC", "April", "1", "0", "1", "0", "7", "6", "Belum tahu", "0", "0", "0", "Belum tahu", "Tidak ada", "7", "Ada, untuk bekerja", "Tidak ada", "Tidak ada", "60%", "Tidak ada", "Tidak ada", "Tidak ada", "3 kali", "3 kali", "3 kali"], ["5/21/2026 20:35:32", "Gilang Nur Fauzi", "Ketua Muda/i klp", "PB-PB1", "April", "3", "0", "5", "4", "15", "10", "Belum tahu", "Belum tahu", "Belum tahu", "Belum tahu", "Belum tahu", "Tidak ada", ">20", "Ada, untuk bekerja", "Tidak ada", "Tidak ada", "90%", "Tidak ada", "Tidak ada", "Tidak ada", "2 kali", "2 kali", "2 kali"], ["6/6/2026 22:39:12", "Achmad javakal ", "Ketua Muda/i klp", "SS-KT", "May", "0", "0", "2", "1", "7", "6", "Belum tahu", "", "0", "0", "Belum tahu", "Tidak ada", "3", "Belum ada", "Tidak ada", "Ada (ngaji muda mudi desa) ", "80%", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "3 kali"], ["6/8/2026 16:22:33", "Fajar ramadani", "Ketua Muda/i klp", "SS-ARS", "May", "3", "4", "4", "1", "2", "2", "Tidak ada", "2", "1", "", "Belum tahu", "Tidak ada", "3", "Belum ada", "Barang bekas barokah, olahraga bareng, bersih2", "Membangun jembatan hati", "70%", "Tidak ada", "Tidak ada", "Tidak ada", "3 kali", "2 kali", "1 kali"], ["6/8/2026 20:58:13", "Nur hida", "Ketua Muda/i klp", "BGL-BGL B", "May", "1", "0", "0", "2", "5", "1", "Tidak ada", "0", "0", "0", "Belum tahu", "Tidak ada", "4", "Ada, untuk bekerja", "Bakar bakar, ngaji dadi", "Ada", "90%", "Musyawarah keakraban bakar bakar", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada"], ["6/9/2026 10:00:14", "Farid", "Ketua Muda/i klp", "SS-SS1", "May", "3", "7", "1", "5", "10", "10", "Tidak ada", "0", "0", "0", "Belum tahu", "Belum tahu", "15", "Belum ada", "Pengajian mingguan, barang bekas barokah, amal sholih ", "Pengajian mumi daerah", "80%", "Tidak ada", "Tidak ada", "Tidak ada", "4 kali", "4 kali", "4 kali"], ["6/9/2026 21:38:17", "Gilang Nur Fauzi", "Ketua Muda/i klp", "PB-PB1", "May", "3", "3", "5", "4", "18", "15", "Belum tahu", ">3", ">3", ">3", "Belum tahu", "Belum tahu", ">20", "Ada, untuk bekerja", "Tidak ada", "Tidak ada", "90%", "Tidak ada", "Tidak ada", "Tidak ada", "3 kali", "3 kali", "3 kali"], ["6/11/2026 10:49:02", "Gerrard", "Ketua Muda/i klp", "SS-SS2", "May", "2", "2", "0", "2", "4", "4", "Tidak ada", "0", "0", "0", "Belum tahu", "Belum tahu", "7", "Ada, untuk bekerja", "Bersih\" Persiapan qurban", "Pengajian dadi desa", "90%", "Tidak ada", "Tidak ada", "Tidak ada", "2 kali", "2 kali", "3 kali"], ["6/12/2026 16:00:58", "Egy", "Ketua Muda/i klp", "PT-PTB", "May", "0", "1", "2", "3", "7", "5", "Ada", "0", "0", "2", "Belum tahu", "Belum tahu", "6", "Belum ada", "Tidak ada", "Tidak ada", "90%", "Tidak ada", "Tidak ada", "Tidak ada", "1 kali", "2 kali", "2 kali"], ["6/13/2026 20:40:55", "Sultan sabil ", "Mt", "BGL-MRT", "May", "0", "0", "0", "0", "0", "2", "Tidak ada", "0", "0", "0", "Tidak ada", "Tidak ada", "1", "Belum ada", "Tidak ada", "Tidak ada", "0%", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada"], ["6/21/2026 21:56:27", "Abdul Hafid", "Ketua Muda/i klp", "PT-PTC", "May", "1", "0", "0", "1", "6", "6", "Belum tahu", "0", "0", "0", "Belum tahu", "Tidak ada", "10", "Ada, untuk bekerja", "Tidak ada", "Tidak ada", "60%", "Tidak ada", "Tidak ada", "Tidak ada", "3 kali", "3 kali", "3 kali"], ["7/6/2026 9:10:54", "Egy", "Ketua Muda/i klp", "PT-PTB", "June", "0", "0", "0", "4", "0", "0", "Tidak ada konfirmasi izin atau ada udzur tiap tidak ngaji", "0", "0", "2", "Belum tahu", "Belum tahu", "5", "Belum ada", "Tidak ada", "Anjangsana 3 daerah", "80%", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "2 kali", "2 kali"], ["7/6/2026 17:43:23", "Verry hadi", "Ketua Muda/i klp", "SU-MAN 1", "June", "0", "0", "2", "2", "6", "4", "Kerja", "0", "0", "0", "Tidak ada", "Tidak ada", "7", "Ada, untuk bekerja", "Tidak ada", "Tidak ada", "70%", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "4 kali", "4 kali"], ["7/6/2026 21:47:39", "Farid", "Ketua Muda/i klp", "SS-SS1", "June", "3", "7", "1", "5", "12", "13", "Tidak ada", "0", "0", "0", "Belum tahu", "Tidak ada", "20", "Ada, untuk bekerja", "Pengajian, barang bekas, unik daerah, UKT", "UKT, UNIK", "90%", "Keakraban mumi", "Tidak ada", "Tidak ada", "3 kali", "3 kali", "3 kali"], ["7/7/2026 19:25:42", "Abdul hafid", "Ketua Muda/i klp", "PT-PTC", "June", "0", "0", "1", "0", "9", "7", "Belum tahu", "0", "0", "0", "Belum tahu", "Tidak ada", "10", "Ada, untuk bekerja", "Tidak ada", "Tidak ada", "60%", "Tidak ada", "Tidak ada", "Tidak ada", "3 kali", "3 kali", "3 kali"], ["7/8/2026 1:10:49", "Achmad javakal", "Ketua Muda/i klp", "SS-KT", "June", "0", "0", "2", "1", "6", "6", "Belum tahu", "0", "0", "0", "Belum tahu", "Tidak ada", "4", "Belum ada", "Tidak ada", "Ajang sana", "80%", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "3 kali"], ["7/8/2026 13:36:07", "Fajar ramadani", "Ketua Muda/i klp", "SS-ARS", "June", "3", "3", "3", "1", "2", "2", "Tidak ada", "", "", "1", "Belum tahu", "Tidak ada", "3", "Belum ada", "Outbound ke pulau beras basah", "Membangun jembatan hati", "70%", "Tidak ada", "Tidak ada", "Tidak ada", "1 kali", "1 kali", "1 kali"], ["7/10/2026 9:14:25", "Gerrard", "Ketua Muda/i klp", "SS-SS2", "June", "2", "2", "0", "2", "4", "4", "Ada 1 orang ", "0", "0", "1", "Belum tahu", "Belum tahu", "7", "Ada, untuk bekerja", "Keakraban ke pulau miang", "Tidak ada", "90%", "Tidak ada", "Tidak ada", "Tidak ada", "4 kali", "4 kali", "4 kali"], ["7/13/2026 20:42:10", "Mohamad helmi ferdiansah", "Ketua Muda/i klp", "BGL-KOBE", "June", "4", "0", "1", "0", "5", "1", "Tidak ada", "0", "0", "0", "Belum tahu", "Belum tahu", "4", "Belum ada", "Tidak ada", "Tidak ada", "60%", "Tidak ada", "Tidak ada", "Tidak ada", "5 kali", "5 kali", "2 kali"], ["7/18/2026 19:32:04", "Izza", "Ketua Muda/i klp", "PT-PTA", "July", "2", "3", "0", "0", "12", "8", "Belum tahu", "1", "0", "1", "Belum tahu", "Belum tahu", "15", "Ada, berjualan/bisnis", "Tidak ada", "Tidak ada", "90%", "Tidak ada", "Masih ada yang kurang terib", "Tidak ada", "1 kali", "1 kali", "1 kali"], ["7/19/2026 9:39:51", "Sultan Sabil ", "Mt ", "BGL-MRT", "June", "0", "0", "0", "0", "0", "2", "Tidak ada", "0", "0", "0", "Tidak ada", "Tidak ada", "1", "Belum ada", "Tidak ada", "Tidak ada", "0%", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada"], ["7/20/2026 13:30:32", "Azka Bey amru tegar habibullah ", "Ketua Muda/i klp", "PB-PB2", "July", "4", "1", ">20", "14", ">20", "13", "Tidak ada", "", "", "3", "Ada", "Tidak ada", ">20", "Ada, untuk bekerja", "Tidak ada", "Tidak ada", "90%", "Ada ", "Tidak ada", "Tidak ada", "3 kali", "3 kali", "3 kali"], ["7/20/2026 16:44:12", "Azka Bey amru tegar habibullah ", "Ketua Muda/i klp", "PB-PB2", "June", ">20", "17", "1", "1", "13", ">20", "Tidak ada", "0", "Belum tahu", "Belum tahu", "Belum tahu", "Belum tahu", ">20", "Ada, untuk bekerja", "Ada ", "Ada ", "80%", "Keakraban muda mudi pb2", "Belum tau ", "Bisa amal Solih membantu kelancaran acara mumi PB 2 ", "2 kali", "2 kali", "2 kali"], ["7/20/2026 19:28:25", "Gerrard", "Ketua Muda/i klp", "SS-SS2", "June", "2", "2", "0", "2", "4", "3", "Tidak ada", "0", "0", "0", "Belum tahu", "Tidak ada", "7", "Ada, untuk bekerja", "Ke akraban Ke pulau miang", "Tidak ada", "80%", "Tidak ada", "Tidak ada", "Tidak ada", "4 kali", "4 kali", "4 kali"], ["7/26/2026 13:51:42", "Raufan", "Wakil ketua mumi", "PT-PTB", "June", "0", "0", "2", "3", "9", "5", "Tidak ada", "0", "1", "2", "Tidak ada", "Belum tahu", "5", "Ada, untuk bekerja", "Tidak ada", "Tidak ada", "80%", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "3 kali"], ["8/3/2026 11:27:39", "Khusen", "Ketua Muda/i klp", "SU-KBM", "July", "3", "3", "5", "0", ">20", "9", "Belum tahu", "1", "0", ">3", "Belum tahu", "Belum tahu", ">20", "Belum ada", "Ke mandirian cuci montor", "Ada", "80%", "Rosok", "Tidak ada", "Tidak ada", "4 kali", "4 kali", "4 kali"], ["8/3/2026 12:11:58", "Khusen", "Ketua Muda/i klp", "SU-KBM", "June", "2", "2", "5", "0", ">20", "8", "Karna d mes dan cuti", "0", "0", "Belum tahu", "Belum tahu", "Belum tahu", ">20", "Belum ada", "Keakraban dan kemandirian ", "Keakraban dan pengajian ", "70%", "Tidak ada", "Tidak ada", "Tidak ada", "4 kali", "4 kali", "4 kali"], ["8/3/2026 18:33:13", "Rangga Lingga ", "Ketua Muda/i klp", "SU-RP", "July", "0", "0", "0", "0", "2", "3", "Tidak ada", "0", "0", "1", "Belum tahu", "Tidak ada", "2", "Ada, untuk bekerja", "Tidak ada", "Tidak ada", "80%", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "1 kali"], ["8/5/2026 9:27:26", "Turisno ", "Pjp", "BGL-BTR", "July", "0", "0", "0", "0", "0", "0", "Tidak ada", "0", "0", "0", "Tidak ada", "Tidak ada", "0", "Belum ada", "Tidak ada", "Tidak ada", "0%", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada"], ["8/5/2026 22:39:57", "Rio Firnanda", "Wakil ketua dadi klp", "PB-PB1", "July", "5", "0", "7", "5", "19", "13", "mun", "2", "", "", "Belum tahu", "Tidak ada", "13", "Ada, untuk bekerja", "Tidak ada", "Tidak ada", "80%", "Tidak ada", "Tidak ada", "Tidak ada", "2 kali", "2 kali", "2 kali"], ["8/6/2026 13:41:45", "Farid", "Ketua Muda/i klp", "SS-SS1", "July", "2", "6", "2", "6", "13", "11", "Tidak ada", "0", "0", "0", "Belum tahu", "Tidak ada", "15", "Ada, untuk bekerja", "*Laporan kegiatan Mingguan Mumi SS 1&2 Juli 2026* - Minggu 1 = Keakraban pulau miang - Minggu 2 = Amal sholih bersih² - Minggu 3 = Barang barokah (libur)  - Minggu 4 = CAI + Mumi daerah", "Pengajian Dadi daerah", "80%", "Agustusan", "Tidak ada", "Tidak ada", "4 kali", "4 kali", "4 kali"], ["8/6/2026 14:54:13", "Egy", "Ketua Muda/i klp", "PT-PTB", "July", "0", "0", "0", "3", "11", "5", "Tidak ada", "0", "0", "3", "Belum tahu", "Belum tahu", "11", "Belum ada", "Acara keakraban ke biduk biduk", "CAI DAERAH", "90%", "Persiapan 17 an", "Tidak ada", "Tidak ada", "2 kali", "2 kali", "2 kali"], ["8/6/2026 19:05:01", "Mohamad helmi ferdiansah", "Ketua Muda/i klp", "BGL-KOBE", "July", "3", "0", "1", "0", "2", "1", "Tidak ada", "0", "0", "0", "Belum tahu", "Tidak ada", "3", "Belum ada", "Tidak ada", "Tidak ada", "70%", "Tidak ada", "Tidak ada", "Tidak ada", "5 kali", "5 kali", "2 kali"], ["8/6/2026 19:26:07", "Gerrard", "Ketua Muda/i klp", "SS-SS2", "July", "2", "2", "0", "0", "3", "6", "Belum tahu", "0", "0", "0", "Belum tahu", "Belum tahu", "8", "Ada, untuk bekerja", "Ke akraban ke pulau miang", "Tidak ada", "90%", "Tidak ada", "Tidak ada", "Tidak ada", "3 kali", "Tidak ada", "4 kali"], ["8/9/2026 17:33:12", "Izza", "Ketua Muda/i klp", "PT-PTA", "July", "2", "3", "0", "0", "12", "9", "Ada beberapa ", "0", "1", "2", "Belum tahu", "Belum tahu", "16", "Belum ada", "Tidak ada", "Pengajian mumi daerah dan keputrian", "90%", "Tidak ada", "Tidak ada", "Tidak ada", "1 kali", "1 kali", "1 kali"], ["8/9/2026 20:10:05", "Abdul Hafid ", "Ketua Muda/i klp", "PT-PTC", "July", "1", "0", "3", "0", "8", "8", "Belum tahu", "0", "0", "0", "Belum tahu", "Tidak ada", "10", "Ada, untuk bekerja", "Tidak ada", "Tidak ada", "60%", "Tidak ada", "Tidak ada", "Tidak ada", "3 kali", "3 kali", "3 kali"], ["8/19/2026 12:14:45", "Laporan muda mudi PB2 ", "Ketua Muda/i klp", "PB-PB2", "July", "1", "0", "2", "1", "15", "12", "Tidak ada", "0", "1", ">3", "Belum tahu", "Belum tahu", ">20", "Ada, untuk bekerja", "Tidak ada", "Ada pengajian pembinaan muda mudi daerah ", "80%", "Rencana keakraban ", "Tidak ada", "Tidak ada", "3 kali", "3 kali", "3 kali"], ["8/19/2026 20:28:43", "Alfai uza", "Ketua Muda/i klp", "SU-MAN 2", "July", "4", "5", "1", "4", "13", "8", "Tidak ada", "0", "0", "0", "Belum tahu", "Tidak ada", ">20", "Ada, untuk bekerja", "Kegiatan Cai", "Kegiatan cai, pengajian desa", "90%", "Pembahasan acara 17,keakraban 2 bulan sekali, kegiatan sambung muda/i dll", "Tidak ada", "Tidak ada", "6 kali", "6 kali", "Tidak ada"], ["8/24/2026 17:52:58", "Achmad Javakal", "Ketua Muda/i klp", "SS-KT", "July", "0", "0", "2", "1", "5", "6", "Tidak ada", "0", "0", "0", "Belum tahu", "Belum tahu", "4", "Belum ada", "Tidak ada", "Tidak ada", "80%", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "3 kali"], ["8/30/2026 20:55:09", "Alfai uza", "Ketua Muda/i klp", "SU-MAN 2", "August", "3", "4", "4", "6", "16", "8", "Tidak ada", "0", "0", "0", "Belum tahu", "Tidak ada", "14", "Ada, untuk bekerja", "Kegiatan Lomba 17 Agustus", "Fun Run Daerah", "70%", "Pembahasan lomba, dan pengajian", "Tidak ada", "Tidak ada", "7 kali", "7 kali", "3 kali"], ["9/6/2026 6:30:43", "RANGGA LINGGA ", "Ketua Muda/i klp", "SU-RP", "August", "0", "0", "0", "0", "2", "3", "Tidak ada", "0", "0", "0", "Belum tahu", "Belum tahu", "1", "Ada, untuk bekerja", "Tidak ada", "Tidak ada", "80%", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "5 kali", "1 kali"], ["9/6/2026 20:49:36", "Fajar ramadani", "Ketua Muda/i klp", "SS-ARS", "August", "3", "2", "3", "2", "3", "4", "Karna kesibukan kerja", "2", "2", "1", "Belum tahu", "Tidak ada", "4", "Belum ada", "Barang bekas barokah", "Pangajian daerahan", "60%", "Tidak ada", "Tidak ada", "Tidak ada", "1 kali", "1 kali", "1 kali"], ["9/7/2026 7:38:16", "Gerrard", "Ketua Muda/i klp", "SS-SS2", "August", "2", "1", "0", "0", "4", "6", "Ada 1 orang ", "0", "0", "0", "Belum tahu", "Tidak ada", "8", "Ada, untuk bekerja", "Tidak ada", "Tidak ada", "80%", "Tidak ada", "Tidak ada", "Tidak ada", "3 kali", "Tidak ada", "3 kali"], ["9/7/2026 16:38:52", "Khusen Abdullah ", "Ketua Muda/i klp", "SU-KBM", "August", "0", "2", "5", "1", ">20", "6", "Tidak ada", "", "", "2", "Belum tahu", "Tidak ada", ">20", "Ada, untuk bekerja", "Keakraban ", "Ada ", "80%", "Tidak ada", "Tidak ada", "Tidak ada", "5 kali", "5 kali", "4 kali"], ["9/10/2026 14:04:32", "Egy", "Ketua Muda/i klp", "PT-PTB", "August", "0", "0", "0", "3", "10", "5", "Belum tahu", "", "", "2", "Belum tahu", "Belum tahu", "9", "Ada, untuk bekerja", "Tidak ada", "Tidak ada", "90%", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "1 kali", "2 kali"], ["9/10/2026 20:56:53", "Turisno ", "PJP kelompok ", "BGL-BTR", "August", "0", "0", "0", "0", "0", "0", "Tidak ada", "0", "0", "0", "Tidak ada", "Tidak ada", "0", "Belum ada", "Tidak ada", "Tidak ada", "0%", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada"], ["9/13/2026 13:54:06", "Abdul Hafid ", "Ketua Muda/i klp", "PT-PTC", "August", "1", "0", "1", "0", "8", "7", "Tidak ada", "0", "0", "0", "Belum tahu", "Tidak ada", "11", "Ada, untuk bekerja", "keakraban ", "Tidak ada", "60%", "Tidak ada", "Tidak ada", "Tidak ada", "3 kali", "3 kali", "3 kali"], ["9/15/2026 13:51:48", "Sultan Sabil ", "Mt", "BGL-MRT", "August", "0", "0", "0", "0", "0", "2", "Tidak ada", "0", "0", "0", "Tidak ada", "Tidak ada", "1", "Belum ada", "Tidak ada", "Tidak ada", "0%", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada"], ["9/24/2026 16:12:04", "Azka Bey ", "Ketua Muda/i klp", "PB-PB2", "August", ">20", "14", "1", "1", "20", "13", "Tidak ada", "Belum tahu", "Belum tahu", "Belum tahu", "Belum tahu", "Tidak ada", ">20", "Ada, untuk bekerja", "acara Agustusan ", "Acara unik ", "70%", "acara ngaji dirumah\" dan persiapan bazar daerah ", "Tidak ada", "Tidak ada", "3 kali", "3 kali", "3 kali"], ["9/27/2026 10:48:11", "Rangga Lingga ", "Ketua Muda/i klp", "SU-RP", "September", "0", "0", "0", "0", "2", "3", "Satu , di karenakan kerja ", "0", "0", "1", "Belum tahu", "Tidak ada", "1", "Ada, untuk bekerja", "Mengaji ", "Mengaji ", "80%", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "2 kali"], ["10/1/2026 19:48:47", "Alfai uza", "Ketua Muda/i klp", "SU-MAN 2", "September", "2", "4", "2", "6", "15", "8", "Tidak ada", "0", "0", "0", "Belum tahu", "Belum tahu", ">20", "Ada, untuk bekerja", "Agenda muda/i desa& pasanggiri desa, keakraban muda/i kelompok", "Pengajian mumi desa", "80%", "Tidak ada", "Absensi kehadiran", "Tidak ada", "7 kali", "7 kali", "3 kali"], ["10/9/2026 7:17:56", "Turisno ", "PJP kelompok ", "BGL-BTR", "September", "0", "0", "0", "0", "0", "0", "Tidak ada", "0", "0", "0", "Tidak ada", "Tidak ada", "0", "Belum ada", "Tidak ada", "Tidak ada", "0%", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada"], ["10/9/2026 18:13:19", "Izza", "Ketua Muda/i klp", "PT-PTA", "September", "0", "2", "0", "0", "12", "10", "Tidak ada", "0", "0", "2", "Belum tahu", "Belum tahu", "20", "Belum ada", "Tidak ada", "Tidak ada", "80%", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "1 kali"], ["10/10/2026 7:30:46", "Zaqi", "Ketua Muda/i klp", "BGL-BGL A", "October", "18", "4", "4", "2", "14", "4", "Ada,anak tambang", "", "", ">3", "Belum tahu", "Belum tahu", "14", "Belum ada", "Tidak ada", "Tidak ada", "60%", "Tidak ada", "Tidak ada", "Tidak ada", "4 kali", "4 kali", "1 kali"], ["10/11/2026 8:48:00", "Abdul Hafid", "Ketua Muda/i klp", "PT-PTC", "September", "0", "0", "1", "0", "9", "6", "Tidak ada", "0", "0", "0", "Belum tahu", "Tidak ada", "10", "Ada, untuk bekerja", "Tidak ada", "Tidak ada", "60%", "Tidak ada", "Tidak ada", "Tidak ada", "3 kali", "3 kali", "3 kali"], ["10/11/2026 11:41:16", "Egy", "Ketua Muda/i klp", "PT-PTB", "September", "0", "0", "0", "3", "9", "5", "Belum tahu", "0", "0", "1", "Belum tahu", "Belum tahu", "7", "Belum ada", "Tidak ada", "Tidak ada", "90%", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "2 kali", "2 kali"], ["10/21/2026 20:24:43", "Achmad javakal", "Ketua Muda/i klp", "SS-KT", "September", "0", "1", "2", "2", "7", "8", "Tidak ada", "0", "0", "0", "Belum tahu", "Belum tahu", "4", "Belum ada", "Tidak ada", "Tidak ada", "80%", "Tidak ada", "Tidak ada", "Tidak ada", "1 kali", "1 kali", "3 kali"], ["11/5/2026 10:02:55", "SULTAN AMRU AL FARID", "Ketua Muda/i klp", "SS-SS1", "October", "3", "6", "2", "6", "12", "10", "Tidak ada", "0", "0", "0", "Tidak ada", "Tidak ada", "18", "Belum ada", "Brang barokah & amal sholih, bazar", "Bazar", "80%", "Prepare bazar", "Tidak ada", "Tidak ada", "4 kali", "4 kali", "4 kali"], ["11/5/2026 11:40:42", "ACHMAD JAVAKAL P.S", "Ketua Muda/i klp", "SS-KT", "October", "0", "1", "2", "2", "7", "8", "Tidak ada", "0", "0", "0", "Belum tahu", "Tidak ada", "7", "Belum ada", "Tidak ada", "Bazar dan fasih  daerah", "80%", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada"], ["11/9/2026 16:51:21", "Rangga Lingga ", "Ketua Muda/i klp", "SU-RP", "October", "0", "0", "0", "0", "2", "4", "Tidak ada", "0", "0", "1", "Belum tahu", "Tidak ada", "1", "Ada, untuk bekerja", "Tidak ada", "Bazar ", "70%", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "1 kali"], ["11/9/2026 19:28:47", "Alfai uza ismanul huda", "Ketua Muda/i klp", "SU-MAN 2", "October", "2", "4", "2", "6", "14", "9", "Tidak ada", "0", "0", "0", "Belum tahu", "Tidak ada", ">20", "Ada, untuk bekerja", "Ngaji klmpk, musyawarah, keakraban", "Ngaji muda/i desa, Bazar Daerah", "80%", "Persiapan kegiatan bazar ", "Tidak ada", "Tidak ada", "6 kali", "6 kali", "4 kali"], ["11/9/2026 20:49:05", "Khusen Abdullah ", "Ketua Muda/i klp", "SU-KBM", "October", "0", "3", "3", "0", "3", ">20", "Belum tahu", "0", "0", "0", "Tidak ada", "Karna kerja dan tdk punya tmn d klompok ", ">20", "Ada, untuk bekerja", "Rosok dan keakraban", "Ad ", "80%", "Tidak ada", "Tidak ada", "Tidak ada", "3 kali", "3 kali", "3 kali"], ["11/10/2026 18:23:11", "Egy", "Ketua Muda/i klp", "PT-PTB", "October", "0", "0", "0", "3", "8", "5", "Belum tahu", "0", "0", "0", "Belum tahu", "Belum tahu", "5", "Belum ada", "Tidak ada", "Bazar ", "90%", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "2 kali", "2 kali"], ["11/11/2026 11:10:49", "Abdul Hafid ", "Ketua Muda/i klp", "PT-PTC", "October", "0", "0", "1", "0", "9", "7", "Tidak ada", "0", "0", "0", "Belum tahu", "Tidak ada", "10", "Ada, untuk bekerja", "Tidak ada", "Tidak ada", "60%", "Tidak ada", "Tidak ada", "Tidak ada", "3 kali", "3 kali", "3 kali"], ["11/13/2026 20:10:01", "M helmi f", "Ketua Muda/i klp", "BGL-KOBE", "October", "3", "0", "1", "0", "2", "1", "Tidak ada", "0", "0", "0", "Belum tahu", "Tidak ada", "3", "Belum ada", "Tidak ada", "Tidak ada", "70%", "Tidak ada", "Tidak ada", "Tidak ada", "3 kali", "3 kali", "2 kali"], ["11/15/2026 19:25:48", "Rizal", "Wakil Ketua ", "PT-PTA", "October", "1", "3", "0", "3", "10", "14", "Belum tahu", "0", "0", "0", "Belum tahu", "Tidak ada", "14", "Ada, untuk bekerja", "Tidak ada", "Tidak ada", "70%", "Tidak ada", "Tidak ada", "Tidak ada", "1 kali", "1 kali", "1 kali"], ["11/30/2026 19:18:52", "Khusen Abdullah ", "Ketua Muda/i klp", "SU-KBM", "November", "0", "2", "4", "0", ">20", "7", "Ada karena kurang dukungan orang tua dan kurang kepahaman", "", "", "3", "Belum tahu", "Belum tahu", ">20", "Ada, untuk bekerja", "Rongsok dan kemandirian ", "Tidak ada", "80%", "Tidak ada", "Tidak ada", "Tidak ada", "4 kali", "4 kali", "4 kali"], ["12/2/2026 9:11:46", "Rangga Lingga ", "Ketua Muda/i klp", "SU-RP", "November", "0", "0", "0", "0", "1", "4", "Tidak ada", "0", "0", "1", "Belum tahu", "Belum tahu", "2", "Ada, untuk bekerja", "Tidak ada", "Tidak ada", "70%", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "1 kali"], ["12/3/2026 21:06:04", "Alfai uza", "Ketua Muda/i klp", "SU-MAN 2", "November", "2", "4", "3", "6", "12", "8", "Tidak ada", "0", "0", "0", "Tidak ada", "Belum tahu", ">20", "Ada, untuk bekerja", "Pengajian muda/i kelompok, keakraban, ", "Tidak ada", "70%", "Pengajian muda/i Man 1 & man 2 pisah, ", "Tidak ada", "Tidak ada", "6 kali", "6 kali", "6 kali"], ["12/7/2026 7:43:32", "Egy", "Ketua Muda/i klp", "PT-PTB", "November", "0", "0", "0", "3", "10", "5", "Belum tahu", "0", "0", "1", "Belum tahu", "Belum tahu", "8", "Belum ada", "Tidak ada", "Tidak ada", "80%", "Tidak ada", "Tidak ada", "Tidak ada", "Tidak ada", "1 kali", "2 kali"]];
+
+/* ====== Util ====== */
+const RECORDS = [];
+let state = { tahun:new Set(), bulan:new Set(), kelompok:new Set() };
+let noteField = 'musyawarah';
+let noteQuery = '';
+
+function esc(s){ return String(s===null||s===undefined?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function norm(s){ return (s===null||s===undefined) ? '' : String(s).trim().toLowerCase(); }
+function uniq(arr){ return [...new Set(arr)].sort(); }
+function niceTop(m){ if(m<=0) return 4; const step = m>100 ? 100 : (m>20 ? 20 : 4); return Math.ceil(m/step)*step; }
+function sum(arr){ return arr.reduce((a,b)=>a+b,0); }
+
+const BULAN_IDX = {january:1,januari:1,february:2,februari:2,march:3,maret:3,april:4,may:5,mei:5,june:6,juni:6,july:7,juli:7,august:8,agustus:8,september:9,october:10,oktober:10,november:11,december:12,desember:12};
+const BULAN_PENDEK = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+function monthIdx(s){ return BULAN_IDX[norm(s)] || 0; }
+function sortMonths(arr){ return arr.slice().sort((a,b)=>(monthIdx(a)-monthIdx(b)) || String(a).localeCompare(String(b))); }
+function periodeLabel(key){ const [y,m]=key.split('-'); return BULAN_PENDEK[parseInt(m,10)-1]+' '+y.slice(2); }
+
+/* angka dari isian bebas: ">20" -> 20 (perkiraan), "Belum tahu"/kosong -> null */
+function parseNum(s){
+  const t = String(s===null||s===undefined?'':s).trim();
+  if(!t) return null;
+  const m = t.match(/^(>|≥|>=)?\s*(\d+)/);
+  if(!m) return null;
+  return { v: parseInt(m[2],10), approx: !!m[1] };
+}
+function parsePct(s){ const m = String(s||'').match(/(\d+(?:[.,]\d+)?)\s*%?/); return m ? parseFloat(m[1].replace(',','.')) : null; }
+function parseKali(s){
+  const t = norm(s);
+  if(!t) return null;
+  if(t.startsWith('tidak')) return 0;
+  const m = t.match(/(\d+)/);
+  return m ? parseInt(m[1],10) : null;
+}
+
+/* normalisasi nama kelompok */
+function cleanKelompok(s){
+  if(s===null||s===undefined) return null;
+  let t = String(s).replace(/\s+/g,' ').trim().replace(/[\s,;.]+$/,'');
+  if(!t) return null;
+  const m = t.match(/^permai-((pt|pb)[a-z0-9]*)$/i);   // Permai-PTB -> PT-PTB (nama lama)
+  if(m) t = m[2].toUpperCase() + '-' + m[1].toUpperCase();
+  return t;
+}
+function canonKelompok(records){
+  const freq = {};
+  records.forEach(r=>{ const k=r.kelompok.toLowerCase(); (freq[k]=freq[k]||{})[r.kelompok]=((freq[k]||{})[r.kelompok]||0)+1; });
+  const best = {};
+  Object.keys(freq).forEach(k=>{ best[k] = Object.entries(freq[k]).sort((a,b)=>b[1]-a[1])[0][0]; });
+  records.forEach(r=>{ r.kelompok = best[r.kelompok.toLowerCase()]; });
+}
+function cleanText(s){
+  const t = String(s===null||s===undefined?'':s).replace(/\s+/g,' ').trim();
+  return t || null;
+}
+function isEmptyNote(s){
+  const t = norm(s).replace(/[.\s!]+$/,'');
+  return !t || ['tidak ada','belum tahu','-','tidak','nihil','tdk ada','ga ada','gak ada','belum ada','tidak ada.'].includes(t);
+}
+
+/* ====== Pembacaan baris ====== */
+function findCol(headerRow, matchers){
+  for(let i=0;i<headerRow.length;i++){
+    const h = norm(headerRow[i]);
+    for(const m of matchers){ if(typeof m==='string' ? h.includes(m) : m.test(h)) return i; }
+  }
+  return -1;
+}
+function buildMap(h){
+  return {
+    ts: findCol(h,['timestamp','stempel waktu']),
+    pelapor: findCol(h,[/^nama pelapor/]),
+    dapuan: findCol(h,[/^dapuan/]),
+    kelompok: findCol(h,[/^klp$/,/^kelompok$/]),
+    bulan: findCol(h,[/^bulan laporan/,/^bulan/]),
+    pra_l: findCol(h,['praremaja (l)']), pra_p: findCol(h,['praremaja (p)']),
+    sma_l: findCol(h,['pelajar (l)']),   sma_p: findCol(h,['pelajar (p)']),
+    man_l: findCol(h,['usia mandiri (l)']), man_p: findCol(h,['usia mandiri (p)']),
+    belum_ikut: findCol(h,['belum pernah ikut']),
+    bt_pra: findCol(h,['belum terbina [praremaja]']),
+    bt_rem: findCol(h,['belum terbina [remaja]']),
+    bt_man: findCol(h,['belum terbina [usia mandiri]']),
+    prestasi: findCol(h,['berprestasi']),
+    kurang_semangat: findCol(h,['kurang semangat']),
+    maisyah_jml: findCol(h,['sudah memiliki maisyah']),
+    maisyah_bantu: findCol(h,['dibantu dicarikan maisyah']),
+    keg_klp: findCol(h,['kegiatan muda/i klp bulan ini']),
+    keg_desa: findCol(h,['tingkat desa/daerah']),
+    hadir: findCol(h,['prosentase kehadiran','persentase kehadiran']),
+    musyawarah: findCol(h,['hasil musyawarah']),
+    kendala: findCol(h,['kendala']),
+    saran: findCol(h,['saran']),
+    bina_pra: findCol(h,['pembinaan dadi praremaja']),
+    bina_sma: findCol(h,['pembinaan dadi remaja sma']),
+    bina_nikah: findCol(h,['pembinaan dadi remaja pranikah']),
+  };
+}
+
+function parseTs(raw, order){
+  const m = String(raw||'').match(/^\s*(\d{1,2})[\/\-](\d{1,2})[\/\-](20\d{2})/);
+  if(!m) return null;
+  const a=parseInt(m[1],10), b=parseInt(m[2],10);
+  const month = order==='dmy' ? b : a;
+  return { month, year: parseInt(m[3],10) };
+}
+function detectOrder(rows, tsIdx){
+  let dmy=false, mdy=false;
+  rows.forEach(r=>{
+    const m = String(r[tsIdx]||'').match(/^\s*(\d{1,2})[\/\-](\d{1,2})[\/\-]20\d{2}/);
+    if(!m) return;
+    if(parseInt(m[1],10)>12) dmy = true;
+    if(parseInt(m[2],10)>12) mdy = true;
+  });
+  return (dmy && !mdy) ? 'dmy' : 'mdy';
+}
+
+function rowsToRecords(rows){
+  if(!rows || rows.length<2) throw new Error('Data kosong');
+  const map = buildMap(rows[0]);
+  const missing = [];
+  if(map.kelompok<0) missing.push('KLP');
+  if(map.bulan<0) missing.push('Bulan laporan');
+  if(map.pra_l<0) missing.push('Jumlah Praremaja');
+  if(missing.length) throw new Error('Kolom tidak ditemukan: '+missing.join(', '));
+  const data = rows.slice(1);
+  const order = map.ts>=0 ? detectOrder(data, map.ts) : 'mdy';
+  const out = [];
+  data.forEach((r,i)=>{
+    const kelompok = cleanKelompok(r[map.kelompok]);
+    if(!kelompok) return;
+    const get = k => map[k]>=0 ? r[map[k]] : null;
+    const num = k => { const p = parseNum(get(k)); return p; };
+    const bulan = cleanText(get('bulan'));
+    const mi = monthIdx(bulan);
+    const ts = map.ts>=0 ? parseTs(r[map.ts], order) : null;
+    let y = ts ? ts.year : null;
+    if(y && mi && ts && (mi - ts.month) >= 6) y -= 1;   // laporan Desember yang diisi Januari = Desember tahun lalu
+    const rec = {
+      seq:i, bulan, kelompok,
+      tahun: y ? String(y) : null,
+      periode: (y && mi) ? (y+'-'+String(mi).padStart(2,'0')) : null,
+      pelapor: cleanText(get('pelapor')), dapuan: cleanText(get('dapuan')),
+      approx:false,
+    };
+    ['pra_l','pra_p','sma_l','sma_p','man_l','man_p','bt_pra','bt_rem','bt_man'].forEach(k=>{
+      const p = num(k);
+      rec[k] = p ? p.v : null;
+      if(p && p.approx) rec.approx = true;
+    });
+    rec.hadir = parsePct(get('hadir'));
+    rec.bina_pra = parseKali(get('bina_pra')); rec.bina_sma = parseKali(get('bina_sma')); rec.bina_nikah = parseKali(get('bina_nikah'));
+    rec.belum_ikut = cleanText(get('belum_ikut'));
+    rec.maisyah_bantu = cleanText(get('maisyah_bantu'));
+    rec.keg_klp = cleanText(get('keg_klp')); rec.keg_desa = cleanText(get('keg_desa'));
+    rec.prestasi = cleanText(get('prestasi')); rec.kurang_semangat = cleanText(get('kurang_semangat'));
+    rec.musyawarah = cleanText(get('musyawarah')); rec.kendala = cleanText(get('kendala')); rec.saran = cleanText(get('saran'));
+    out.push(rec);
+  });
+  if(!out.length) throw new Error('Tidak ada baris data yang valid');
+  canonKelompok(out);
+  return out;
+}
+
+/* ====== Filter ====== */
+function getFiltered(ignoreBulan){
+  return RECORDS.filter(r=>{
+    if(state.tahun.size && !state.tahun.has(r.tahun)) return false;
+    if(!ignoreBulan && state.bulan.size && !state.bulan.has(r.bulan)) return false;
+    if(state.kelompok.size && !state.kelompok.has(r.kelompok)) return false;
+    return true;
+  });
+}
+function latestPerKelompok(recs){
+  const best = {};
+  recs.forEach(r=>{
+    const k = r.kelompok, cur = best[k];
+    const key = (r.periode||'') + '#' + String(r.seq).padStart(6,'0');
+    if(!cur || key > cur.key) best[k] = {key, r};
+  });
+  return Object.values(best).map(x=>x.r);
+}
+function totals(recs){
+  const g = k => sum(recs.map(r=>r[k]||0));
+  return { pra_l:g('pra_l'), pra_p:g('pra_p'), sma_l:g('sma_l'), sma_p:g('sma_p'), man_l:g('man_l'), man_p:g('man_p'),
+           bt_pra:g('bt_pra'), bt_rem:g('bt_rem'), bt_man:g('bt_man'), approx: recs.some(r=>r.approx) };
+}
+
+/* ====== Multi-select ====== */
+function toggleIn(set,v){ if(set.has(v)) set.delete(v); else set.add(v); }
+const MSEL = {};
+function setupMsel(key, btnId, panelId, allLabel, getOptions){
+  const btn = document.getElementById(btnId), panel = document.getElementById(panelId);
+  function renderPanel(){
+    const sel = state[key];
+    let html = `<label class="msel-opt all-opt"><input type="checkbox" data-all ${sel.size===0?'checked':''}> ${esc(allLabel)}</label>`;
+    html += getOptions().map(o=>`<label class="msel-opt"><input type="checkbox" value="${esc(o)}" ${sel.has(o)?'checked':''}> ${esc(o)}</label>`).join('');
+    panel.innerHTML = html;
+    panel.querySelector('[data-all]').addEventListener('change',()=>{ state[key]=new Set(); render(); renderPanel(); });
+    panel.querySelectorAll('input:not([data-all])').forEach(cb=>cb.addEventListener('change',()=>{ toggleIn(state[key],cb.value); render(); renderPanel(); }));
+  }
+  btn.addEventListener('click',e=>{
+    e.stopPropagation();
+    if(panel.hidden){ document.querySelectorAll('.msel-panel').forEach(p=>{ if(p!==panel) p.hidden=true; }); renderPanel(); panel.hidden=false; }
+    else panel.hidden = true;
+  });
+  document.addEventListener('click',e=>{ if(!panel.hidden && !panel.contains(e.target) && e.target!==btn) panel.hidden=true; });
+  MSEL[key] = { label: ()=>{
+    const sel = state[key], caret=' <span class="caret">&#9662;</span>';
+    if(sel.size===0){ btn.innerHTML = esc(allLabel)+caret; btn.classList.remove('has-selection'); }
+    else if(sel.size===1){ btn.innerHTML = esc([...sel][0])+caret; btn.classList.add('has-selection'); }
+    else { btn.innerHTML = esc(allLabel.replace('Semua ',''))+` (${sel.size} dipilih)`+caret; btn.classList.add('has-selection'); }
+  }};
+}
+function initFilters(){
+  setupMsel('tahun','mselTahunBtn','mselTahunPanel','Semua Tahun',()=>uniq(RECORDS.map(r=>r.tahun).filter(Boolean)));
+  setupMsel('bulan','mselBulanBtn','mselBulanPanel','Semua Bulan',()=>sortMonths(uniq(RECORDS.map(r=>r.bulan).filter(Boolean))));
+  setupMsel('kelompok','mselKelompokBtn','mselKelompokPanel','Semua Kelompok',()=>uniq(RECORDS.map(r=>r.kelompok)));
+  document.getElementById('resetBtn').onclick = ()=>{ state={tahun:new Set(),bulan:new Set(),kelompok:new Set()}; render(); };
+
+  const pills = document.getElementById('notePills');
+  [['prestasi','Prestasi menonjol'],['kendala','Kendala'],['saran','Saran/masukan'],['musyawarah','Hasil musyawarah'],['kurang_semangat','Kurang semangat kerja']].forEach(([k,l])=>{
+    const b = document.createElement('button');
+    b.className = 'pill'+(k===noteField?' active':''); b.textContent = l; b.dataset.k = k;
+    b.onclick = ()=>{ noteField=k; pills.querySelectorAll('.pill').forEach(p=>p.classList.toggle('active',p.dataset.k===k)); renderNotes(getFiltered()); };
+    pills.appendChild(b);
+  });
+  document.getElementById('noteSearch').addEventListener('input',e=>{ noteQuery = e.target.value; renderNotes(getFiltered()); });
+}
+
+/* ====== Grafik SVG ====== */
+function svgBars(items){
+  const W=760,H=230,L=40,R=14,T=22,B=34;
+  const max = Math.max(...items.map(i=>i.v),1), top = niceTop(max);
+  const iw=(W-L-R)/items.length, bw=Math.min(46,iw*0.6);
+  let g='';
+  for(let k=0;k<=4;k++){ const y=T+(H-T-B)*(1-k/4);
+    g+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${L-6}" y="${y+4}" text-anchor="end" font-size="11" fill="var(--ink-soft)">${Math.round(top*k/4)}</text>`; }
+  items.forEach((it,i)=>{ const h=(H-T-B)*(it.v/top), x=L+iw*i+(iw-bw)/2, y=H-B-h;
+    g+=`<rect x="${x}" y="${y}" width="${bw}" height="${h}" rx="4" fill="var(--guided)"><title>${esc(it.label)}: ${it.v}</title></rect><text x="${x+bw/2}" y="${y-6}" text-anchor="middle" font-size="12" font-weight="600" fill="var(--ink)">${it.v}</text><text x="${x+bw/2}" y="${H-B+18}" text-anchor="middle" font-size="12" fill="var(--ink-soft)">${esc(it.label)}</text>`; });
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" style="display:block;height:auto;">${g}</svg>`;
+}
+function svgLine(labels, vals, opt){
+  const W=760,H=240,L=44,R=32,T=18,B=34, n=labels.length;
+  const max = opt.max || niceTop(Math.max(...vals.filter(v=>v!==null),1));
+  const xs=i=>L+(n===1?(W-L-R)/2:(W-L-R)*i/(n-1)), ys=v=>T+(H-T-B)*(1-v/max);
+  let g='';
+  for(let k=0;k<=4;k++){ const val=max*k/4, y=ys(val);
+    g+=`<line x1="${L}" x2="${W-R}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${L-6}" y="${y+4}" text-anchor="end" font-size="11" fill="var(--ink-soft)">${Math.round(val)}${opt.suffix||''}</text>`; }
+  labels.forEach((lb,i)=>{ g+=`<text x="${xs(i)}" y="${H-B+18}" text-anchor="middle" font-size="12" fill="var(--ink-soft)">${esc(lb)}</text>`; });
+  let d='',pen=false;
+  vals.forEach((v,i)=>{ if(v===null){pen=false;return;} d+=(pen?'L':'M')+xs(i).toFixed(1)+' '+ys(v).toFixed(1)+' '; pen=true; });
+  g+=`<path d="${d}" fill="none" stroke="${opt.color}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`;
+  vals.forEach((v,i)=>{ if(v===null) return;
+    g+=`<circle cx="${xs(i)}" cy="${ys(v)}" r="4" fill="${opt.color}" stroke="var(--surface)" stroke-width="1.5"><title>${esc(labels[i])}: ${Math.round(v*10)/10}${opt.suffix||''}</title></circle>`; });
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" style="display:block;height:auto;">${g}</svg>`;
+}
+
+/* ====== Render ====== */
+function renderStamp(){
+  const n=new Date();
+  document.getElementById('stampBox').innerHTML = `Dibuat <b>${n.getDate()} ${BULAN_PENDEK[n.getMonth()]} ${n.getFullYear()}</b><br>${RECORDS.length} total laporan terekam`;
+}
+
+function renderStats(f){
+  const latest = latestPerKelompok(f), t = totals(latest);
+  const total = t.pra_l+t.pra_p+t.sma_l+t.sma_p+t.man_l+t.man_p;
+  const hadir = f.map(r=>r.hadir).filter(v=>v!==null);
+  const avg = hadir.length ? Math.round(sum(hadir)/hadir.length) : null;
+  const cards = [
+    {num:f.length, lbl:'Laporan Masuk'},
+    {num:uniq(f.map(r=>r.kelompok)).length, lbl:'Kelompok Melapor'},
+    {num:total+(t.approx?'+':''), lbl:'Muda/i Terdata (laporan terbaru tiap kelompok)'},
+    {num:avg===null?'-':avg+'%', lbl:'Rata-rata Kehadiran Kegiatan'},
+  ];
+  document.getElementById('statBox').innerHTML = cards.map(c=>`<div class="stat"><div class="num">${c.num}</div><div class="lbl">${c.lbl}</div></div>`).join('');
+}
+
+function renderTrend(recs){
+  const box=document.getElementById('trendBox'), cnt=document.getElementById('trendCount');
+  cnt.textContent = 'semua bulan · mengikuti filter lain';
+  const byP={}; recs.forEach(r=>{ if(r.periode) (byP[r.periode]=byP[r.periode]||[]).push(r); });
+  const keys=Object.keys(byP).sort();
+  if(keys.length<2){ box.innerHTML=`<div class="empty-state">Tren muncul bila data mencakup minimal dua bulan pada filter yang dipilih.</div>`; return; }
+  const labels=keys.map(periodeLabel);
+  const bars=svgBars(keys.map((k,i)=>({label:labels[i],v:byP[k].length})));
+  const muda=keys.map(k=>{ const t=totals(latestPerKelompok(byP[k])); return t.pra_l+t.pra_p+t.sma_l+t.sma_p+t.man_l+t.man_p; });
+  const hadir=keys.map(k=>{ const v=byP[k].map(r=>r.hadir).filter(x=>x!==null); return v.length? sum(v)/v.length : null; });
+  box.innerHTML = `
+    <div class="qcard"><div class="qcard-top"><div class="qtitle">Laporan masuk per bulan</div><div class="qmeta">${recs.length} laporan</div></div>${bars}</div>
+    <div class="qcard"><div class="qcard-top"><div class="qtitle">Muda/i terdata per bulan</div></div>${svgLine(labels,muda,{color:'var(--pos)'})}<p class="foot-note">Dijumlah dari laporan terbaru tiap kelompok pada bulan itu. Isian "&gt;20" dihitung 20.</p></div>
+    <div class="qcard"><div class="qcard-top"><div class="qtitle">Rata-rata kehadiran muda/i saat ada kegiatan (%)</div></div>${svgLine(labels,hadir,{color:'var(--accent)',max:100,suffix:'%'})}</div>`;
+}
+
+function stackCard(title, segs, meta){
+  const tot = sum(segs.map(s=>s.v));
+  const bar = segs.map(s=>`<div class="bar-seg" style="width:${tot?s.v/tot*100:0}%;background:${s.color}" title="${esc(s.name)}: ${s.v}"></div>`).join('');
+  const leg = segs.map(s=>`<div class="legend-item"><span class="legend-dot" style="background:${s.color}"></span><b>${esc(s.name)}</b><span class="pct">${tot?Math.round(s.v/tot*100):0}% (${s.v})</span></div>`).join('');
+  return `<div class="qcard"><div class="qcard-top"><div class="qtitle">${esc(title)}</div><div class="qmeta">${esc(meta||'')}</div></div><div class="bar">${tot?bar:''}</div><div class="legend">${leg}</div></div>`;
+}
+
+function renderComp(f){
+  const box=document.getElementById('compBox');
+  document.getElementById('compCount').textContent = `laporan terbaru dari ${uniq(f.map(r=>r.kelompok)).length} kelompok`;
+  if(!f.length){ box.innerHTML=`<div class="empty-state">Belum ada laporan untuk kombinasi filter ini.</div>`; return; }
+  const t = totals(latestPerKelompok(f));
+  const L='var(--guided)', P='var(--alert)';
+  const rows = [
+    ['Praremaja', t.pra_l, t.pra_p],
+    ['Remaja Pelajar (usia SMA)', t.sma_l, t.sma_p],
+    ['Remaja Usia Mandiri', t.man_l, t.man_p],
+  ];
+  let html = rows.map(([n,l,p])=>stackCard(n,[{name:'Laki-laki',v:l,color:L},{name:'Perempuan',v:p,color:P}], (l+p)+' muda/i')).join('');
+  html += `<div class="qcard"><div class="qcard-top"><div class="qtitle">Muda/i yang belum terbina</div><div class="qmeta">dari isian tiap kelompok</div></div>
+    <div class="kv"><span>Praremaja</span><b>${t.bt_pra}</b></div>
+    <div class="kv"><span>Remaja</span><b>${t.bt_rem}</b></div>
+    <div class="kv"><span>Usia mandiri</span><b>${t.bt_man}</b></div></div>`;
+  if(t.approx) html += `<p class="foot-note">Isian bertanda "&gt;" (misalnya "&gt;20") dihitung sebagai angka itu, jadi jumlah sebenarnya bisa lebih besar.</p>`;
+  box.innerHTML = html;
+}
+
+/* sebaran jawaban */
+function dist(recs, getter){
+  const c={}; let total=0;
+  recs.forEach(r=>{ const v=getter(r); if(v===null||v===undefined||v==='') return; c[v]=(c[v]||0)+1; total++; });
+  return {c,total};
+}
+function distCard(title, d, order, colorOf){
+  const keys = Object.keys(d.c).sort(order||((a,b)=>d.c[b]-d.c[a]));
+  const segs = keys.map(k=>({name:k, v:d.c[k], color:colorOf(k)}));
+  return stackCard(title, segs, d.total+' terisi');
+}
+function bucketAda(s){
+  const t = norm(s).replace(/[.\s!]+$/,'');
+  if(!t) return null;
+  if(t.startsWith('tidak')) return 'Tidak ada';
+  if(t.startsWith('belum tahu')||t==='blm tahu') return 'Belum tahu';
+  return 'Ada (ada keterangan)';
+}
+function renderDist(f){
+  const box=document.getElementById('distBox');
+  document.getElementById('distCount').textContent = `berdasarkan ${f.length} laporan`;
+  if(!f.length){ box.innerHTML=`<div class="empty-state">Belum ada laporan untuk kombinasi filter ini.</div>`; return; }
+  const pos='var(--pos)',guided='var(--guided)',caution='var(--caution)',alert='var(--alert)',neutral='var(--neutral)';
+  const adaColor = k=> k==='Ada (ada keterangan)'? guided : (k==='Tidak ada'? pos : neutral);
+  let html='';
+  const hd = dist(f,r=>r.hadir===null?null:Math.round(r.hadir/10)*10+'%');
+  html += distCard('Persentase kehadiran muda/i saat ada kegiatan', hd, (a,b)=>parseInt(b)-parseInt(a),
+     k=>{const v=parseInt(k); return v>=80?pos:v>=70?guided:v>=60?caution:alert;});
+  const kali = v=> v===null?null:(v===0?'Tidak ada':v+' kali');
+  const kaliOrder=(a,b)=>{const x=a==='Tidak ada'?0:parseInt(a), y=b==='Tidak ada'?0:parseInt(b); return x-y;};
+  const kaliColor=k=>{const v=k==='Tidak ada'?0:parseInt(k); return v===0?alert:v<=2?caution:v===3?guided:pos;};
+  html += distCard('Pembinaan Dadi Praremaja dalam 1 minggu', dist(f,r=>kali(r.bina_pra)), kaliOrder, kaliColor);
+  html += distCard('Pembinaan Dadi Remaja SMA dalam 1 minggu', dist(f,r=>kali(r.bina_sma)), kaliOrder, kaliColor);
+  html += distCard('Pembinaan Dadi Remaja Pranikah dalam 1 minggu', dist(f,r=>kali(r.bina_nikah)), kaliOrder, kaliColor);
+  html += distCard('Ada kegiatan muda/i kelompok bulan ini', dist(f,r=>bucketAda(r.keg_klp)), null, k=>k==='Ada (ada keterangan)'?pos:k==='Tidak ada'?alert:neutral);
+  html += distCard('Ada kegiatan muda/i tingkat desa/daerah bulan ini', dist(f,r=>bucketAda(r.keg_desa)), null, k=>k==='Ada (ada keterangan)'?pos:k==='Tidak ada'?alert:neutral);
+  const mb = dist(f,r=>{ const t=norm(r.maisyah_bantu); if(!t) return null; return t.startsWith('belum ada')?'Belum ada':'Ada yang ingin dibantu'; });
+  html += distCard('Muda/i yang ingin dibantu dicarikan maisyah', mb, null, k=>k==='Belum ada'?neutral:guided);
+  const bi = dist(f,r=>bucketAda(r.belum_ikut));
+  html += distCard('Ada muda/i yang belum pernah ikut kegiatan', bi, null, k=>k==='Ada (ada keterangan)'?alert:k==='Tidak ada'?pos:neutral);
+  box.innerHTML = html;
+}
+
+function renderNotes(f){
+  const list=document.getElementById('noteList');
+  const q = norm(noteQuery);
+  const items = f.filter(r=>!isEmptyNote(r[noteField]))
+    .filter(r=>!q || norm(r[noteField]).includes(q) || norm(r.kelompok).includes(q))
+    .sort((a,b)=>(b.periode||'').localeCompare(a.periode||'') || b.seq-a.seq);
+  document.getElementById('noteCount').textContent = `${items.length} catatan`;
+  if(!items.length){ list.innerHTML=`<div class="empty-state">Tidak ada catatan untuk pilihan ini.</div>`; return; }
+  list.innerHTML = items.map(r=>`<div class="note-item"><div class="who">${esc(r.bulan||'-')} ${esc(r.tahun||'')} &middot; ${esc(r.kelompok)}${r.pelapor?' &middot; '+esc(r.pelapor):''}</div>${esc(r[noteField])}</div>`).join('');
+}
+
+function renderTable(f){
+  document.getElementById('rowCount').textContent = `${f.length} baris`;
+  const body=document.getElementById('tblBody');
+  if(!f.length){ body.innerHTML=`<tr><td colspan="8" style="text-align:center;color:var(--ink-soft);padding:24px;">Tidak ada data</td></tr>`; return; }
+  const n=v=>v===null?'-':v;
+  const rows = f.slice().sort((a,b)=>(b.periode||'').localeCompare(a.periode||'') || a.kelompok.localeCompare(b.kelompok));
+  body.innerHTML = rows.map(r=>{
+    const tot = (r.pra_l||0)+(r.pra_p||0)+(r.sma_l||0)+(r.sma_p||0)+(r.man_l||0)+(r.man_p||0);
+    return `<tr><td>${esc(r.bulan||'-')}</td><td>${esc(r.kelompok)}</td><td>${esc(r.pelapor||'-')}</td>
+      <td>${n(r.pra_l)} / ${n(r.pra_p)}</td><td>${n(r.sma_l)} / ${n(r.sma_p)}</td><td>${n(r.man_l)} / ${n(r.man_p)}</td>
+      <td>${tot}${r.approx?'+':''}</td><td>${r.hadir===null?'-':r.hadir+'%'}</td></tr>`;
+  }).join('');
+}
+
+function render(){
+  Object.values(MSEL).forEach(m=>m.label());
+  const f = getFiltered();
+  renderStats(f);
+  renderTrend(getFiltered(true));
+  renderComp(f);
+  renderDist(f);
+  renderNotes(f);
+  renderTable(f);
+  renderStamp();
+}
+
+/* ====== Muat data ====== */
+function setLive(mode,text){ const el=document.getElementById('liveStatus'); el.className='live-status '+mode; el.innerHTML=`<span class="dot"></span>${esc(text)}`; }
+
+async function tryUrl(url){
+  const res = await fetch(url,{cache:'no-store'});
+  if(!res.ok) throw new Error('HTTP '+res.status);
+  const parsed = Papa.parse(await res.text(),{skipEmptyLines:true});
+  return rowsToRecords(parsed.data);
+}
+async function loadData(){
+  const errors=[];
+  for(const url of LIVE_CSV_URLS){
+    try{
+      const recs = await tryUrl(url);
+      RECORDS.length=0; RECORDS.push(...recs);
+      setLive('live',`Data langsung dari Google Sheets · ${recs.length} laporan`);
+      return;
+    }catch(e){ console.error('Gagal memuat sumber',e); errors.push(e.message); }
+  }
+  const recs = rowsToRecords(SNAPSHOT);
+  RECORDS.length=0; RECORDS.push(...recs);
+  const why = LIVE_CSV_URLS.length ? 'gagal terhubung ke Google Sheets ('+errors.join(' | ')+')' : 'belum tersambung ke Google Sheets';
+  setLive('offline',`Menampilkan data tersimpan per ${SNAPSHOT_DATE} · ${recs.length} laporan — ${why}`);
+}
+
+(async function init(){
+  setLive('loading','Memuat data...');
+  try{ await loadData(); }catch(e){ setLive('offline','Gagal memuat data: '+e.message); }
+  initFilters();
+  render();
+})();
+
+</script>
+</body>
+</html>
